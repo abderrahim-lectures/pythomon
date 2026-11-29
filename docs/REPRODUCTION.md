@@ -4,6 +4,10 @@ Pythomon is a browser game that teaches Python. This guide explains how
 to run it locally, build it, test it, check the question bank and
 deploy it to GitHub Pages.
 
+Status: Current. Documentation index: [README.md](README.md). Hosting details:
+[GITHUB_HOSTING.md](GITHUB_HOSTING.md). Test layers: [TESTING.md](TESTING.md).
+AI setup: [AI.md](AI.md).
+
 ## Requirements
 
 - Node.js 22 (tested with v22.22.1 and npm 9.2.0)
@@ -22,12 +26,8 @@ npm run dev
 ```
 
 The dev server listens on all interfaces, port 5173. Press Enter at the
-title screen to start.
-
-The Vite dev server proxies `/api/opencode` to
-`https://opencode.ai/inference/openai/v1` with the header
-`Authorization: Bearer public`. The game uses this proxy for the live
-AI challenger.
+title screen to start. No AI endpoint is active until one is configured in the
+AI SETTINGS modal or through `VITE_AI_ENDPOINT`.
 
 ## Build and preview
 
@@ -38,6 +38,10 @@ npm run preview
 
 `npm run build` writes the static site to `dist/`. `npm run preview`
 serves the build on all interfaces, port 4173.
+
+The build bundles no AI key. The game is keyless until a player enters a key
+in AI SETTINGS, so a local build, a preview and the Pages site are keyless by
+construction.
 
 To test the Pages layout locally:
 
@@ -57,9 +61,9 @@ npm run test:e2e
 
 The Vitest suite runs in a Node environment. It covers the challenge
 selection logic, the integrity of the whole challenge bank, the AI
-challenger client, the dialogue box and the map data: tile grids, warps,
-doors, badge gates and trainers, including that every door lands next to
-the way back. The bank check runs every
+challenger client, the dialogue box, trainer dialogue and the map data:
+tile grids, warps, doors, badge gates and trainers, including that every
+door lands next to the way back. The bank check runs every
 multiple-choice, fill and code answer through CPython when `python3` is
 on the path, and is skipped otherwise. Use `npm run test:watch` for
 watch mode.
@@ -69,7 +73,7 @@ starts its own Vite server on port 4173 and checks that:
 
 - the title screen loads without console errors;
 - the arrow keys move the player;
-- all eight gyms have a leader, one per map, in badge order;
+- all seventeen gyms have a leader, one per map, in badge order;
 - the north road is a connected badge-gated journey;
 - every warp lands on a walkable tile;
 - outdoor maps have one walkable area and walkable warp sources;
@@ -116,6 +120,32 @@ The rules:
 Errors print as `question N: message` and exit with code 1. An unknown
 argument exits with code 2.
 
+## Check the free AI models
+
+```sh
+npm run check:free-models
+```
+
+The script reads `KEY` from `.env` (it is the only place the game project reads that file), asks OpenRouter for the
+current free list, and sends each model the game's real question prompt. It
+prints PASS or FAIL with latency and question kinds, never the key. The run on
+29 November 2026 chose `particle-ai/particle-1:free`; see
+[AI.md](AI.md) for the table.
+
+## Rebuild the story data
+
+The Codex reads the long story from `src/story-data.js`. That file is generated
+from `docs/STORY.md`:
+
+```sh
+npm run build:story
+```
+
+Run it after editing a chapter in `docs/STORY.md`. The script lifts the
+prologue, the 18 chapters and the epilogue into `PM.story`; it does not change
+the document. `npm test` checks that all 20 chapters arrive with a title, an
+act and body text.
+
 `npm run generate:bank -- --write` rewrites the file in standard
 two-space JSON after a valid run. Use it to normalize
 `src/ai-bank.json`.
@@ -134,24 +164,26 @@ https://abderrahim-lectures.github.io/pythomon/.
 
 ## AI challenger notes
 
-The game always has a static question bank. The live model is optional.
+The game always has a static question bank. The live model is optional and
+speaks the OpenAI chat-completions protocol. The default profile is OpenRouter
+with `particle-ai/particle-1:free`; the player can replace the endpoint, key
+and model. The app bundles no key and does not read one from `.env`; the player
+enters the key in AI SETTINGS, which stores the record in browser localStorage
+under `pythomon.ai.v1`. No key is written to the save.
+See [AI.md](AI.md) for configuration, validation and the fallback table, and
+[PROMPTS.md](PROMPTS.md) for the prompts.
 
-The challenger calls an OpenAI-compatible chat completion endpoint. The
-relevant environment variables:
+Build-time variables remain available for development:
 
-| Variable           | Development            | Production   |
-| ------------------ | ---------------------- | ------------ |
-| `VITE_AI_ENDPOINT` | `/api/opencode` (dev proxy) | empty   |
-| `VITE_AI_KEY`      | `public`               | `public`     |
-| `VITE_AI_MODEL`    | `big-pickle`           | `big-pickle` |
+| Variable           | Development                    | Production |
+| ------------------ | ------------------------------ | ---------- |
+| `VITE_AI_ENDPOINT` | empty, or your own endpoint    | empty      |
+| `VITE_AI_MODEL`    | free model for the endpoint    | empty      |
 
-The free OpenCode endpoint is rate limited per network. When it returns
-HTTP 429 with `FreeUsageLimitError`, the game waits 60 seconds and uses
-a static question. A production build without `VITE_AI_ENDPOINT` has no
-live model.
-
-`PM.ai.status()` returns the AI state: `enabled`, `endpoint`, `model`,
-`bank`, `cache`, `blockedUntil` and `error`.
+A production build without `VITE_AI_ENDPOINT` or a stored configuration has no
+live model. Any failure falls back to the static bank after a 60-second
+cooldown. `PM.ai.status()` returns `enabled`, `endpoint`, `model`, `hasKey`,
+`bank`, `cache`, `blockedUntil` and `error`; it never prints the key.
 
 ## Troubleshooting
 

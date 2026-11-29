@@ -157,7 +157,7 @@
       U.menu = {
         options: options, index: opts.index || 0, x: x, y: y, w: w, h: h,
         resolve: resolve, cols: opts.cols || (grid ? grid.cols : 1),
-        grid: grid, cancelable: !!opts.cancelable
+        grid: grid, cancelable: !!opts.cancelable, font: opts.font || 8
       };
     });
   };
@@ -202,7 +202,7 @@
       var row = Math.floor(i / (m.cols || 1));
       var ox = m.x + 8 + col * Math.floor((m.w - 16) / (m.cols || 1));
       var oy = m.y + (pitch <= 8 ? 4 : 5) + row * pitch;
-      PM.text(o, ox, oy, PM.C.ink);
+      PM.text(o, ox, oy, PM.C.ink, m.font || 8);
       if (i === m.index) PM.triangle(m.x + 4 + col * Math.floor((m.w - 16) / (m.cols || 1)), oy + 1, PM.C.ink);
     });
   };

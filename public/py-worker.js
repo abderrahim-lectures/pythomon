@@ -27,7 +27,7 @@ function ensure() {
 }
 
 var HARNESS = [
-  'import json, traceback',
+  'import json, traceback, io, contextlib',
   '',
   'def _same(a, b):',
   '    if isinstance(a, bool) != isinstance(b, bool):',
@@ -40,6 +40,15 @@ var HARNESS = [
   '',
   'def _run(payload_json):',
   '    payload = json.loads(payload_json)',
+  '    if payload["kind"] == "stdout":',
+  '        ns = {}',
+  '        buf = io.StringIO()',
+  '        try:',
+  '            with contextlib.redirect_stdout(buf):',
+  '                exec(compile(payload["code"], "<answer>", "exec"), ns)',
+  '        except Exception:',
+  '            return json.dumps({"ok": False, "error": traceback.format_exc(limit=1), "results": []})',
+  '        return json.dumps({"ok": True, "stdout": buf.getvalue(), "results": []})',
   '    ns = {}',
   '    try:',
   '        exec(compile(payload["code"], "<player>", "exec"), ns)',

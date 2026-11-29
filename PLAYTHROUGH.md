@@ -4,12 +4,15 @@ Every step names the function or table it comes from, so the citations survive
 edits. Read this once before you start; the Gotchas list the traps that cost
 progress if missed.
 
+Status: Current route. Product scope: [docs/PRODUCT.md](docs/PRODUCT.md).
+Planned gameplay changes: [docs/ROADMAP.md](docs/ROADMAP.md).
+
 ## Gotchas
 
 1. Every gate on the north road needs badges: `byteburg -> route2` needs 1,
    and each town after it needs one more (`warp.needs` in `src/data.js`). The
    gate says how many you are missing and does not let you pass.
-2. All eight gyms share one map. Entering sets `W.gym` (`performWarp`) and
+2. All seventeen gyms share one map. Entering sets `W.gym` (`performWarp`) and
    `buildGym` rebuilds the NPCs for that leader; the door is in its own town.
 3. Beating Null warps you from the tower to the Source, `finale` (6,8) facing
    up (`S.null`). If you leave the Source, talk to Null again: he reopens it.
@@ -18,15 +21,16 @@ progress if missed.
    Anything else prints "The loop resets."; a wipe blacks you out to your last
    center, so bring capsules and a healthy team.
 5. You get free heals: mom at home (`S.mom`), and the nurse in every town's
-   center (`S.heal`), which also re-anchors your respawn point. Until the nurse
-   heals you, you respawn in byteburg at (15,5) (`W.enter`). A wipe blacks you
-   out to the last center and heals the party (`W.blackout`).
-6. A fainted pythomon stays fainted when you load a save, and wild encounters
-   are skipped while your whole party is down. Mom, the nurse and any trainer
-   battle get you going again. Saving with a fainted team is not a free heal.
-7. The south gates of byteburg and route2 are two ends of one gate and land you
-   on the paired gate tile; the north gates of the new towns land one tile
-   inside. Step off a gate tile before walking back onto it.
+   center (`S.heal`). Entering a center re-anchors your respawn point
+   (`W.enter`). Until then you respawn at home (5,6). A wipe blacks you out to
+   the last center and heals the party (`W.blackout`).
+6. A fainted pythomon stays fainted when you load a save. A wild encounter
+   with a whole fainted party still starts, then blacks you out and heals the
+   party. Mom, the nurse and a blackout from any battle get you going again.
+   Saving with a fainted team is not a free heal.
+7. Gate tiles at the two ends of a road do not always line up. Some gates land
+   on the paired tile and some one tile inside. Step off a gate tile before
+   walking back onto it.
 
 ## Route
 
@@ -36,7 +40,7 @@ progress if missed.
 |---|---|---|---|
 | 1 | Home | Talk to mom for a free party heal | `S.mom` |
 | 2 | Lab | Rex dialogue, then take a starter from one of the three balls. Your party becomes one lv5 mon and the game autosaves | `S.rex_lab`, `S.takeStarter` |
-| 3 | Verdant | Talk to Ada once: capsule x5 and potion x3 | `S.ada` |
+| 3 | Lab | Talk to Ada once: capsule x5 and potion x3 | `S.ada` |
 | 4 | Verdant | Optional tips: `kid_town`, `tip_types`, `verdant_dojo` | `S.kid_town`, `S.tip_types` |
 
 ### 2. Byteburg and the first badge
@@ -90,11 +94,35 @@ its own center door, so heal before each gym.
 |---|---|---|---|
 | 27 | Core City (9,3) | The tower door needs 8 badges; it warps into the tower at (6,9) | `D.MAPS.corecity` |
 | 28 | Tower (6,2) | Null battle. Winning warps you to the Source | `S.null` |
-| 29 | Finale (6,7) | Face the altar (6,6) and press A. Ouroboros lv32. Win or catch it to end the game | `S.ouroboros` |
+
+### 7. The Underlayer
+
+Beat Null, leave the Source, and talk to the gate at Core City (6,12). The
+underlayer is a second road of nine regions. Each region has a center and a gym;
+the north gate opens after the badge before it.
+
+| Step | Where | What | Source |
+|---|---|---|---|
+| 30 | Core City (6,12) | Talk to the Underlayer gate; it warps to Function Fen | `S.underlayer_gate` |
+| 31 | Function Fen (5,3) | Gym `defn` (needs 8): FUNC BADGE | `D.trainers.defn` |
+| 32 | Class Cliffs (5,3) | Gym `classia` (needs 9): CLASS BADGE | `D.trainers.classia` |
+| 33 | Protocol Peak (5,3) | Gym `magic` (needs 10): PROTOCOL BADGE | `D.trainers.magic` |
+| 34 | Type Tower (5,3) | Gym `typha` (needs 11): TYPE BADGE | `D.trainers.typha` |
+| 35 | File Forest (5,3) | Gym `keeperio` (needs 12): FILE BADGE | `D.trainers.keeperio` |
+| 36 | Regex Reef (5,3) | Gym `regxa` (needs 13): REGEX BADGE | `D.trainers.regxa` |
+| 37 | Query Quarry (5,3) | Gym `query` (needs 14): QUERY BADGE | `D.trainers.query` |
+| 38 | Thread Town (5,3) | Gym `locksley` (needs 15): THREAD BADGE | `D.trainers.locksley` |
+| 39 | Async Abyss (5,3) | Gym `await` (needs 16): ASYNC BADGE | `D.trainers.await` |
+| 40 | Async Abyss (9,0)/(10,0) | North gate needs 17 badges and warps to the Source | `D.MAPS.asyncabyss` |
+| 41 | Finale (6,7) | Face the altar (6,6) and press A. Ouroboros lv32. Win or catch it to end the game | `S.ouroboros` |
+
+The Codex is the reading path for all 18 regions. Its SKILLS tab runs drills;
+the STORY tab carries the long prose.
 
 ## If you lose
 
-You respawn at your last center, byteburg (15,5) until a nurse re-anchors it
-(`W.enter`, `S.heal`), and the blackout heals the party. A fainted party that
-was saved stays fainted on load, so heal at a center or talk to mom before
-heading back out. Walk back and retry the step.
+You respawn at home (5,6) until you enter a center; entering one re-anchors
+your respawn (`W.enter`), and the nurse also heals and re-anchors (`S.heal`).
+The blackout heals the party. A fainted party that was saved stays fainted on
+load, so heal at a center or talk to mom before heading back out. Walk back and
+retry the step.

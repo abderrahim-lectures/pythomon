@@ -319,7 +319,7 @@
     return first || ORDER[0];
   };
 
-  C.get = function (topic, tier, kind, used) {
+  C.get = function (topic, tier, kind, used, choose) {
     var t = (C[topic] && topic !== 'byId') ? topic : ORDER[0];
     var rank = RANK[tier] === undefined ? RANK.novice : RANK[tier];
     if (rank < RANK[MINTIER[t]]) {
@@ -345,7 +345,9 @@
         var altList = altPool.filter(function (c) { return !kind || c.kind === kind; });
         if (!altList.length) altList = altPool;
         var altFresh = altList.filter(function (c) { return !used || used.indexOf(c.id) < 0; });
-        if (altFresh.length) return PM.pick(altFresh);
+        if (altFresh.length) {
+          return choose ? (choose(altFresh) || PM.pick(altFresh)) : PM.pick(altFresh);
+        }
       }
     }
     if (!fresh.length && used && used.length) {
@@ -354,9 +356,9 @@
         var at = used.indexOf(c.id);
         if (at >= 0 && at < oldestAt) { oldest = c; oldestAt = at; }
       });
-      if (oldest) return oldest;
+      if (oldest) return choose ? (choose([oldest]) || oldest) : oldest;
     }
     if (!fresh.length) fresh = list;
-    return PM.pick(fresh);
+    return choose ? (choose(fresh) || PM.pick(fresh)) : PM.pick(fresh);
   };
 })();

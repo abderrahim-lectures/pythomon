@@ -5,6 +5,10 @@ Serves instruction 6. The reference file is
 `Pokemon Ambrosia.zip`. The game keeps original art and code. The ROM is read
 for structure only.
 
+Status: Historical reference. No ROM data, text or art is shipped. Asset terms
+are in [../NOTICE.md](../NOTICE.md); the documentation index is
+[README.md](README.md).
+
 ## Header pass
 
 The header sits at 0x100 to 0x14F. `xxd` and `file` read these fields.

@@ -37,7 +37,9 @@
   };
 
   var TIER = { novice: 'NOV', apprentice: 'APP', adept: 'ADP' };
-  var TOPIC_SHORT = { class: 'CLS', int: 'INT', str: 'STR', list: 'LST', dict: 'DCT', bool: 'BOL' };
+  var TOPIC_SHORT = { class: 'CLS', int: 'INT', str: 'STR', list: 'LST', dict: 'DCT', bool: 'BOL',
+    basics: 'BSC', control: 'CTL', func: 'FNC', module: 'MOD', oop: 'OOP', typing: 'TYP',
+    file: 'FIL', data: 'DAT', error: 'ERR', iter: 'ITR', concurrency: 'ASY' };
 
   var TOPIC_PREFIX = {
     cls: 'class',
@@ -149,6 +151,8 @@
       scrollCol: 0,
       codeScroll: 0,
       running: false,
+      startedAt: Date.now(),
+      attempts: 0,
       _lay: {}
     };
 
@@ -191,7 +195,7 @@
       // order and keep the mapping for checking.
       S.order = (ch.options || []).map(function (_, idx) { return idx; });
       for (var sh = S.order.length - 1; sh > 0; sh--) {
-        var sw = Math.floor(Math.random() * (sh + 1));
+        var sw = PM.rand(sh + 1);
         var tmp = S.order[sh];
         S.order[sh] = S.order[sw];
         S.order[sw] = tmp;
@@ -501,6 +505,7 @@
 
   function feedback(ok, title, note, body, isCode) {
     if (!S) return;
+    S.attempts += 1;
     S.phase = 'feedback';
     S.result = ok;
     var actions;
@@ -646,7 +651,7 @@
     PM.ui.frame(2, 2, 156, 140);
     PM.rect(4, 4, 152, 12, C.head);
     PM.text(S.title, 7, 7, C.cream, FONT_SM);
-    var chip = (TOPIC_SHORT[S.topic] || S.topic.toUpperCase()) + '/' + (TIER[S.ch.tier] || '');
+    var chip = (S.ch.source === 'ai' ? 'AI ' : '') + (TOPIC_SHORT[S.topic] || S.topic.toUpperCase()) + '/' + (TIER[S.ch.tier] || '');
     PM.text(chip, 151 - chip.length * FONT_SM, 7, C.gold, FONT_SM);
     PM.rect(7, 17, 146, 1, C.gold);
     if (S.phase !== 'feedback') {
@@ -909,6 +914,7 @@
       caretCol: lay.caretCol,
       wrapped: (S.wrapped || []).slice(),
       title: S.title,
+      source: S.ch && S.ch.source || 'bank',
       hint: hint(),
       off: lay.off,
       maxRows: lay.maxRows,
@@ -973,6 +979,17 @@
     if (ok !== null && S && PM.state) {
       if (!PM.state.pcSeen) PM.state.pcSeen = {};
       PM.state.pcSeen[S.topic] = (PM.state.pcSeen[S.topic] || 0) + 1;
+      if (PM.mastery) {
+        PM.mastery.record({
+          questionId: S.ch && S.ch.id,
+          topic: S.topic,
+          tier: S.ch && S.ch.tier,
+          kind: S.kind,
+          correct: !!ok,
+          attempts: S.attempts || 1,
+          ms: Date.now() - (S.startedAt || Date.now())
+        });
+      }
     }
     S = null;
     unbind();

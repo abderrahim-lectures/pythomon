@@ -27,12 +27,45 @@ window.PM = window.PM || {};
   PM.ctx.imageSmoothingEnabled = false;
 
   /* ------------------------------------------------------------------ */
+  /* deterministic randomness                                            */
+  /* ------------------------------------------------------------------ */
+  // Every gameplay draw goes through PM.rng, so a seed reproduces a run.
+  // Render-only effects keep their own frame-based motion.
+  PM.rng = {
+    _state: (Math.random() * 4294967296) >>> 0,
+    seed: function (n) {
+      this._state = (n >>> 0) || 1;
+      return this;
+    },
+    next: function () {
+      var t = this._state += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+    int: function (n) { return Math.floor(this.next() * n); },
+    pick: function (arr) { return arr[this.int(arr.length)]; },
+    chance: function (p) { return this.next() < p; },
+    fork: function (label) {
+      var s = String(label || '');
+      var h = 2166136261;
+      for (var i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      var child = Object.create(this);
+      child._state = (h >>> 0) || 1;
+      return child;
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
   /* helpers                                                             */
   /* ------------------------------------------------------------------ */
   PM.clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
-  PM.rand = function (n) { return Math.floor(Math.random() * n); };
-  PM.pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
-  PM.chance = function (p) { return Math.random() < p; };
+  PM.rand = function (n) { return PM.rng.int(n); };
+  PM.pick = function (arr) { return PM.rng.pick(arr); };
+  PM.chance = function (p) { return PM.rng.chance(p); };
   PM.isTouch = function () {
     return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth < 760;
   };
@@ -100,6 +133,8 @@ window.PM = window.PM || {};
   PM.bindInput = function () {
     window.addEventListener('keydown', function (e) {
       if (PM.pc && PM.pc.active) return;
+      if (PM.aiSettings && PM.aiSettings.active) return;
+      if (PM.debrief && PM.debrief.active) return;
       var k = KEY[e.code];
       if (!k) return;
       e.preventDefault();

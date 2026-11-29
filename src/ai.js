@@ -5,21 +5,166 @@ import bankData from './ai-bank.json';
 
   var A = PM.ai = {};
   var ENV = import.meta.env || {};
-  var ENDPOINT = String(ENV.VITE_AI_ENDPOINT || (ENV.DEV ? '/api/opencode' : '')).replace(/\/+$/, '');
-  var API_KEY = String(ENV.VITE_AI_KEY || 'public');
-  var MODEL = String(ENV.VITE_AI_MODEL || 'big-pickle');
-  var TOPICS = ['int', 'bool', 'str', 'list', 'dict', 'class'];
+  var STORE_KEY = 'pythomon.ai.v1';
+  var DEFAULT_ENDPOINT = 'https://openrouter.ai/api/v1';
+  var DEFAULT_MODEL = 'particle-ai/particle-1:free';
+  var REQUEST_TIMEOUT_MS = 45000;
+
+  function readStored() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return null;
+      var value = JSON.parse(raw);
+      return value && typeof value === 'object' ? value : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeStored(value) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORE_KEY, JSON.stringify(value));
+      }
+    } catch (e) {}
+  }
+
+  function textOr(value, fallback) {
+    return typeof value === 'string' ? value : fallback;
+  }
+
+  function normalizeEndpoint(value) {
+    return String(value == null ? '' : value).trim().replace(/\/+$/, '');
+  }
+
+  function isLocalEndpoint(endpoint) {
+    return /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::|\/|$)/i.test(String(endpoint || ''));
+  }
+
+  function enabledFor(endpoint, key) {
+    return !!endpoint && (!!key || isLocalEndpoint(endpoint));
+  }
+
+  var stored = readStored();
+  var ENDPOINT = normalizeEndpoint(stored
+    ? textOr(stored.endpoint, '')
+    : (ENV.VITE_AI_ENDPOINT || DEFAULT_ENDPOINT));
+  var API_KEY = stored ? textOr(stored.key, '') : '';
+  var MODEL = stored
+    ? (textOr(stored.model, '').trim() || DEFAULT_MODEL)
+    : (textOr(ENV.VITE_AI_MODEL, '').trim() || DEFAULT_MODEL);
+  var TOPICS = ['basics', 'int', 'bool', 'control', 'list', 'dict', 'str', 'func', 'module', 'class', 'oop', 'typing', 'file', 'data', 'error', 'iter', 'concurrency'];
   var TIERS = ['novice', 'apprentice', 'adept'];
 
-  A.enabled = !!ENDPOINT;
+  A.enabled = enabledFor(ENDPOINT, API_KEY);
   A.endpoint = ENDPOINT;
   A.model = MODEL;
+  A.DEFAULT_MODEL = DEFAULT_MODEL;
+  A.DEFAULT_ENDPOINT = DEFAULT_ENDPOINT;
   A.lastError = '';
   A._cache = [];
   A._batch = null;
   A._batchKey = '';
   A._batchDone = false;
   A._cooldown = 0;
+
+  function resetLive() {
+    A._cache = [];
+    A._batch = null;
+    A._batchKey = '';
+    A._batchDone = false;
+    A._cooldown = 0;
+    A.lastError = '';
+  }
+
+  A.current = function () {
+    return { endpoint: ENDPOINT, model: MODEL, hasKey: !!API_KEY };
+  };
+
+  A.configure = function (cfg) {
+    cfg = cfg || {};
+    ENDPOINT = normalizeEndpoint(cfg.endpoint) || DEFAULT_ENDPOINT;
+    if (Object.prototype.hasOwnProperty.call(cfg, 'key')) {
+      API_KEY = String(cfg.key == null ? '' : cfg.key);
+    }
+    MODEL = String(cfg.model == null ? '' : cfg.model).trim() || DEFAULT_MODEL;
+    A.enabled = enabledFor(ENDPOINT, API_KEY);
+    A.endpoint = ENDPOINT;
+    A.model = MODEL;
+    writeStored({ endpoint: ENDPOINT, key: API_KEY, model: MODEL });
+    resetLive();
+    return A.current();
+  };
+
+  A.reset = function () {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(STORE_KEY);
+    } catch (e) {}
+    ENDPOINT = normalizeEndpoint(ENV.VITE_AI_ENDPOINT || DEFAULT_ENDPOINT);
+    API_KEY = '';
+    MODEL = textOr(ENV.VITE_AI_MODEL, '').trim() || DEFAULT_MODEL;
+    A.enabled = enabledFor(ENDPOINT, API_KEY);
+    A.endpoint = ENDPOINT;
+    A.model = MODEL;
+    resetLive();
+    return A.current();
+  };
+
+  function httpError(status, raw) {
+    var detail = '';
+    try {
+      var parsed = JSON.parse(raw);
+      detail = parsed && parsed.error && (parsed.error.message || parsed.error.raw) || '';
+    } catch (e) {
+      detail = String(raw || '').slice(0, 120);
+    }
+    return 'HTTP ' + status + (detail ? ': ' + String(detail).slice(0, 140) : '');
+  }
+
+  // Send a tiny request with the settings currently in the form. This does not
+  // save configuration, touch the cache, or start the failure cooldown.
+  A.test = function (cfg) {
+    cfg = cfg || {};
+    var endpoint = normalizeEndpoint(cfg.endpoint || ENDPOINT);
+    var key = Object.prototype.hasOwnProperty.call(cfg, 'key') ? String(cfg.key == null ? '' : cfg.key) : API_KEY;
+    var model = String(cfg.model == null ? '' : cfg.model).trim() || DEFAULT_MODEL;
+    if (!endpoint) return Promise.resolve({ ok: false, error: 'No endpoint.', ms: 0 });
+    if (!enabledFor(endpoint, key)) {
+      return Promise.resolve({ ok: false, error: 'No key for this endpoint.', ms: 0 });
+    }
+    var url = /\/chat\/completions$/.test(endpoint) ? endpoint : endpoint + '/chat/completions';
+    var started = Date.now();
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 20000);
+    var headers = { 'Content-Type': 'application/json' };
+    if (key) headers.Authorization = 'Bearer ' + key;
+    return fetch(url, {
+      method: 'POST',
+      headers: headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: model,
+        temperature: 0,
+        max_tokens: 16,
+        messages: [{ role: 'user', content: 'Reply with the single word ok.' }]
+      })
+    }).then(function (res) {
+      return res.text().then(function (raw) {
+        var ms = Date.now() - started;
+        if (!res.ok) return { ok: false, error: httpError(res.status, raw), status: res.status, ms: ms };
+        return { ok: true, status: res.status, ms: ms, model: model };
+      });
+    }).catch(function (error) {
+      return {
+        ok: false,
+        error: String(error && error.message || error),
+        ms: Date.now() - started
+      };
+    }).finally(function () {
+      clearTimeout(timer);
+    });
+  };
 
   function text(value, limit) {
     var out = String(value == null ? '' : value).replace(/\r\n?/g, '\n').trim();
@@ -67,6 +212,8 @@ import bankData from './ai-bank.json';
       explain: explain,
       source: 'ai'
     };
+    var rawDifficulty = Number(raw.difficulty);
+    if (isFinite(rawDifficulty)) q.difficulty = Math.max(0, Math.min(1, rawDifficulty));
 
     if (kind === 'mc') {
       var options = Array.isArray(raw.options) ? raw.options.map(function (o) { return text(o, 80); }) : [];
@@ -87,6 +234,8 @@ import bankData from './ai-bank.json';
       var mode = raw.mode === 'func' ? 'func' : 'expr';
       var starter = text(raw.starter, 520);
       if (!starter) return null;
+      var solution = text(raw.solution, 520);
+      if (solution && solution.indexOf('____') < 0) q.solution = solution;
       var tests = Array.isArray(raw.tests) ? raw.tests : [];
       if (mode === 'expr') {
         if (!tests.length || !tests[0] || !Object.prototype.hasOwnProperty.call(tests[0], 'expect')) return null;
@@ -114,6 +263,7 @@ import bankData from './ai-bank.json';
   var BANK = (Array.isArray(bankData) ? bankData : []).map(function (q) {
     return normalize(q, null);
   }).filter(Boolean);
+  BANK.forEach(function (q) { q.validated = true; q.source = 'bank'; });
 
   function usedMap(list) {
     var map = {};
@@ -140,9 +290,20 @@ import bankData from './ai-bank.json';
     var codes = seenCodes(ctx);
     var pool = BANK.concat(A._cache).filter(function (q) {
       if (!match(q, ctx) || used[q.id]) return false;
+      if (q.validated === false) return false;
       var k = codeKey(q.code || q.starter);
       return !k || !codes[k];
     });
+    var target = Number(ctx.target);
+    if (isFinite(target)) {
+      var desired = 1 - Math.max(0, Math.min(1, target));
+      pool.sort(function (a, b) {
+        var da = Math.abs((typeof a.difficulty === 'number' ? a.difficulty : 0.5) - desired);
+        var db = Math.abs((typeof b.difficulty === 'number' ? b.difficulty : 0.5) - desired);
+        return da - db;
+      });
+      return PM.pick(pool.slice(0, Math.min(3, pool.length))) || null;
+    }
     return PM.pick(pool) || null;
   };
 
@@ -151,52 +312,61 @@ import bankData from './ai-bank.json';
       var q = normalize(raw, ctx);
       if (!q) return;
       if (A._cache.some(function (x) { return x.id === q.id; })) return;
+      if (PM.validation) {
+        q.validated = false;
+        if (!q._validating) {
+          q._validating = true;
+          PM.validation.question(q).then(function (result) {
+            q._validating = false;
+            if (result && result.ok) q.validated = true;
+            else A._cache = A._cache.filter(function (x) { return x.id !== q.id; });
+          }, function () {
+            q._validating = false;
+            A._cache = A._cache.filter(function (x) { return x.id !== q.id; });
+          });
+        }
+      }
       A._cache.push(q);
     });
     if (A._cache.length > 40) A._cache.splice(0, A._cache.length - 40);
   };
 
   function promptFor(ctx) {
-    var avoid = (ctx.codes || []).slice(-10);
-    return [
-      'You write one Python battle round for Pythomon, a Game Boy style learning RPG.',
-      'Return only JSON: {"questions":[ ... ]}. No markdown.',
-      'Write exactly one mc, one fill, and one code question.',
-      'Topic: ' + ctx.topic + '. Tier: ' + ctx.tier + '. Keep language plain and short.',
-      'mc needs: kind, topic, tier, prompt, code, options (4 short strings), answer (0-3), explain.',
-      'fill needs: kind, topic, tier, prompt, code with one ____, accept (1-3 exact strings), explain.',
-      'code needs: kind, topic, tier, prompt, starter with one ____, mode (expr or func),',
-      'tests, explain. expr uses tests:[{"expect": value}] and the starter must set result.',
-      'func uses fn and tests:[{"args":[...],"expect": value}].',
-      'Use values JSON can encode. Never use input(), files, imports, or randomness.',
-      'Use fresh examples. Do not reuse these code examples: ' + JSON.stringify(avoid),
-      'The player has already seen these ids: ' + JSON.stringify((ctx.used || []).slice(-20))
-    ].join('\n');
+    return PM.prompts.questionBatch(ctx);
   }
 
   function request(ctx) {
     if (!ENDPOINT) return Promise.reject(new Error('AI endpoint is not configured'));
     var url = /\/chat\/completions$/.test(ENDPOINT) ? ENDPOINT : ENDPOINT + '/chat/completions';
     var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    var timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
     var headers = { 'Content-Type': 'application/json' };
     if (API_KEY) headers.Authorization = 'Bearer ' + API_KEY;
+    var body = {
+      model: MODEL,
+      temperature: 0.75,
+      max_tokens: 4000,
+      messages: [
+        { role: 'system', content: PM.prompts.questionSystem },
+        { role: 'user', content: promptFor(ctx) }
+      ]
+    };
+    // JSON mode is reliable on OpenAI itself. Some compatible providers
+    // reject the field, so the parser handles the plain JSON response there.
+    if (/api\.openai\.com/i.test(ENDPOINT)) {
+      body.response_format = { type: 'json_object' };
+    }
     return fetch(url, {
       method: 'POST',
       headers: headers,
       signal: controller.signal,
-      body: JSON.stringify({
-        model: MODEL,
-        temperature: 0.75,
-        max_tokens: 1600,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: 'You emit valid JSON only. You write small, exact Python exercises.' },
-          { role: 'user', content: promptFor(ctx) }
-        ]
-      })
+      body: JSON.stringify(body)
     }).then(function (res) {
-      if (!res.ok) throw new Error('AI HTTP ' + res.status);
+      if (!res.ok) {
+        return res.text().then(function (raw) {
+          throw new Error(httpError(res.status, raw));
+        });
+      }
       return res.json();
     }).then(function (data) {
       var raw = data && data.choices && data.choices[0] && data.choices[0].message &&
@@ -255,6 +425,7 @@ import bankData from './ai-bank.json';
       enabled: A.enabled,
       endpoint: A.endpoint,
       model: A.model,
+      hasKey: !!API_KEY,
       bank: BANK.length,
       cache: A._cache.length,
       blockedUntil: A._cooldown,

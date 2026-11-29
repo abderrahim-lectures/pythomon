@@ -7,3 +7,10 @@ dist/
 test-results/
 playwright-report/
 .scratch/
+docs/PYTHOMON_DOCS.aux
+docs/PYTHOMON_DOCS.fdb_latexmk
+docs/PYTHOMON_DOCS.fls
+docs/PYTHOMON_DOCS.toc
+docs/PYTHOMON_DOCS.xdv
+docs/PYTHOMON_DOCS.out
+.serena/

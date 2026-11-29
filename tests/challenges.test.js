@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 beforeAll(async () => {
   vi.stubGlobal('PM', { pick: (items) => items[0] });
   await import('../src/challenges.js');
+  await import('../src/practice-extra.js');
 });
 
 function allIds(topic, tier, kind) {
@@ -211,7 +212,7 @@ describe('challenge bank integrity', () => {
     const problems = audit(allQuestions());
     expect(problems).toEqual([]);
   });
-});
+
   it.runIf(hasPython())('ships an AI bank whose answers are also correct', () => {
     // The static answers in src/ai-bank.json go through the same checker as the
     // built-in bank, but nothing else exercises their content.
@@ -220,3 +221,4 @@ describe('challenge bank integrity', () => {
     expect(questions.length).toBeGreaterThan(0);
     expect(audit(questions)).toEqual([]);
   });
+});

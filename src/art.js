@@ -1215,6 +1215,77 @@
     }
   };
 
+  /* ---------------- title mascot ---------------- */
+  // A friendly coiled snake for the title screen. The legendary Ouroboros keeps
+  // its own, sharper grid for the finale.
+  A.titleSnakeGrid = function () {
+    if (A._titleSnakeGrid) return A._titleSnakeGrid;
+    var g = makeGrid();
+    var cx = 20, cy = 22, outer = 14.5, inner = 8.5;
+    for (var y = 0; y < GRID; y++) {
+      for (var x = 0; x < GRID; x++) {
+        var dx = x - cx, dy = y - cy;
+        var r = Math.sqrt(dx * dx + dy * dy);
+        if (r < 7.5 || r > 15.5) continue;
+        var a = Math.atan2(dy, dx);
+        // Leave room for the head at the top right.
+        if (a > -80 * Math.PI / 180 && a < -30 * Math.PI / 180) continue;
+        if (r >= 8.5 && r <= 14.5) {
+          g[y][x] = 2;
+          if (r <= 9.5) g[y][x] = 3;
+          if (r >= 12.5 && Math.sin(a) > 0.3 && Math.cos(a) > -0.2) g[y][x] = 3;
+        } else {
+          g[y][x] = 1;
+        }
+      }
+    }
+    // Head: a round, calm face.
+    ellipse(g, 29, 9, 6, 5, 1);
+    ellipse(g, 29, 9, 5, 4, 2);
+    setPx(g, 25, 11, 7);
+    setPx(g, 33, 11, 7);
+    // Smile.
+    setPx(g, 27, 11, 6);
+    setPx(g, 28, 12, 6);
+    setPx(g, 29, 12, 6);
+    setPx(g, 30, 11, 6);
+    A._titleSnakeGrid = g;
+    return g;
+  };
+
+  A.titleSnake = function (ctx, x, y, t) {
+    var g = A.titleSnakeGrid();
+    var pal = {
+      1: '#1c4625', 2: '#5cc46a', 3: '#a8e0b0',
+      4: '#e8b93b', 5: '#f8f8e0', 6: '#101820', 7: '#e88a8a'
+    };
+    var scale = 2;
+    for (var yy = 0; yy < GRID; yy++) {
+      for (var xx = 0; xx < GRID; xx++) {
+        var v = g[yy][xx];
+        if (!v) continue;
+        ctx.fillStyle = pal[v] || pal[2];
+        ctx.fillRect(x + xx * scale, y + yy * scale, scale, scale);
+      }
+    }
+    // Big eyes, with a slow blink. They sit on top of the grid so the face
+    // stays readable at both the title and the phone scale.
+    var blink = Math.floor(t / 120) % 10 === 0;
+    var eyeY = y + 7 * scale;
+    if (blink) {
+      ctx.fillStyle = pal[6];
+      ctx.fillRect(x + 26 * scale, eyeY + 2, 2 * scale, scale);
+      ctx.fillRect(x + 31 * scale, eyeY + 2, 2 * scale, scale);
+    } else {
+      ctx.fillStyle = pal[5];
+      ctx.fillRect(x + 26 * scale, eyeY, 2 * scale, 2 * scale);
+      ctx.fillRect(x + 31 * scale, eyeY, 2 * scale, 2 * scale);
+      ctx.fillStyle = pal[6];
+      ctx.fillRect(x + 27 * scale, eyeY + scale, scale, scale);
+      ctx.fillRect(x + 32 * scale, eyeY + scale, scale, scale);
+    }
+  };
+
   /* ---------------- capsule ---------------- */
   A.capsule = function (ctx, x, y) {
     ctx.fillStyle = '#e05545';

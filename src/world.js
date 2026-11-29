@@ -112,6 +112,11 @@
     });
 
     if (map.dynamic === 'gym') buildGym();
+    if (id === 'gym' && PM.data.GYM_OBJECTIVES) {
+      var leader = (W.gym && W.gym.leader) || 'bitford';
+      var objective = PM.data.GYM_OBJECTIVES[leader];
+      if (objective) W.banner = { text: 'GYM · ' + objective.topic.toUpperCase(), t: 0 };
+    }
     if (map.dynamic === 'finale' && flag('ending')) {
       // the source is calm after the ending
     }
@@ -151,7 +156,7 @@
   function buildGym() {
     var g = W.gym || { leader: 'bitford' };
     var tr = PM.data.trainers[g.leader];
-    var bd = BADGE[g.leader] || BADGE.bitford;
+    var bd = (PM.data.BADGES && PM.data.BADGES[g.leader]) || BADGE[g.leader] || BADGE.bitford;
     W.npcs.push({
       type: 'npc', id: 'leader', sprite: bd.sprite, x: 6, y: 2, dir: 'down',
       talk: 'gym_leader', baseX: 6, baseY: 2, triggered: false
@@ -197,7 +202,7 @@
 
   function badgeCount() {
     var n = 0;
-    for (var i = 1; i <= 8; i++) { if (flag('badge' + i)) n++; }
+    for (var i = 1; i <= 17; i++) { if (flag('badge' + i)) n++; }
     return n;
   }
 
@@ -287,7 +292,7 @@
     if (w) { doWarp(w); return; }
     if (tileAt(W.x, W.y) === ',') {
       var enc = W.map.encounters;
-      if (enc && Math.random() < 0.12) {
+      if (enc && PM.chance(0.12)) {
         wildBattle();
         return;
       }
@@ -301,7 +306,7 @@
     var enc = W.map.encounters || [];
     var total = 0;
     enc.forEach(function (e) { total += (e.w || 1); });
-    var roll = Math.random() * total;
+    var roll = PM.rng.next() * total;
     var pick = enc[0];
     for (var i = 0; i < enc.length; i++) {
       roll -= (enc[i].w || 1);

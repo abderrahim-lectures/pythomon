@@ -7,7 +7,12 @@
 
   PM.battleActive = function () { return !!B; };
   PM.battleTier = function () { return battleTier(); };
-  PM.battleInfo = function () { return B ? { tier: B.tier, topic: B.topic } : null; };
+  PM.battleInfo = function () {
+    return B ? {
+      tier: B.tier, topic: B.topic, turn: B.turn, hotseat: B.hotseat,
+      moveMenu: !!B.moveMenu
+    } : null;
+  };
 
   function stats(m) {
     var b = SP[m.sp].base;
@@ -41,9 +46,16 @@
 
   function battleTier() {
     var base = (PM.state && PM.state.tier) || 'novice';
-    var wins = (PM.state && PM.state.battles) || 0;
-    var prog = wins >= 3 ? 'adept' : wins >= 1 ? 'apprentice' : 'novice';
+    var badges = PM.curriculum ? PM.curriculum.badgeCount() : 0;
+    // The battle tier rises with gym progress, not with the number of wins.
+    // Early wins must not turn every question into an adept one.
+    var prog = badges >= 8 ? 'adept' : badges >= 3 ? 'apprentice' : 'novice';
     return RANK[prog] > RANK[base] ? prog : base;
+  }
+
+  function targetRate() {
+    if (PM.curriculum && PM.curriculum.targetRate) return PM.curriculum.targetRate();
+    return PM.mastery ? PM.mastery.target() : 0.775;
   }
 
   function firstAlive() {
@@ -53,13 +65,18 @@
     return -1;
   }
 
+  function challengeTitle() {
+    return B && B.hotseat ? 'PLAYER ' + ((B.turn % 2) + 1) : 'BATTLE';
+  }
+
   function damage(att, def, power) {
     var a = stats(att), d = stats(def);
     var eff = PM.data.effect(typeOf(att), typeOf(def));
     var base = power * (a.atk / Math.max(1, d.def)) * 1.25 + 2;
-    var roll = 0.86 + Math.random() * 0.14;
+    var roll = 0.86 + PM.rng.next() * 0.14;
     return { dmg: Math.max(1, Math.floor(base * eff * roll)), eff: eff };
   }
+  PM.damage = damage;
 
   /* ---------------- flow ---------------- */
   function start(kind, arg, resolve) {
@@ -97,12 +114,18 @@
       dispPlayer: PM.state.party[firstAlive()] ? PM.state.party[firstAlive()].hp : 0,
       over: false,
       result: null,
+      turn: 0,
+      hotseat: !!(PM.state && PM.state.hotseat),
       waiters: [],
       resolve: resolve
     };
 
     if (PM.ai && PM.ai.prefetch) {
-      PM.ai.prefetch({ topic: B.topic, tier: B.tier, used: B.used, codes: PM.state.battleCodes || [] });
+      PM.ai.prefetch({
+        topic: B.topic, tier: B.tier, used: B.used,
+        codes: PM.state.battleCodes || [],
+        target: targetRate()
+      });
     }
 
     run().catch(function (err) {
@@ -163,11 +186,15 @@
     if (PM.ai && PM.ai.get) {
       var ai = await PM.ai.get({
         topic: topic, tier: tier, kind: kind,
-        used: B.used, codes: PM.state.battleCodes || []
+        used: B.used, codes: PM.state.battleCodes || [],
+        target: targetRate()
       });
       if (ai) return ai;
     }
-    return PM.challenges.get(topic, tier, kind, B.used);
+    var chooser = PM.mastery
+      ? function (list) { return PM.mastery.choose(list, topic); }
+      : null;
+    return PM.challenges.get(topic, tier, kind, B.used, chooser);
   }
 
   function askMenu(opts) { return PM.ui.choose(opts.options, opts); }
@@ -201,13 +228,33 @@
       else if (choice === 3) acted = await doRun();
 
       if (B.over) return;
+      if (acted && B.hotseat) B.turn += 1;
       if (acted) await enemyTurn();
     }
   }
 
+  function availableMoves(mon) {
+    var moves = PM.data.movesFor(SP[mon.sp]);
+    if (PM.curriculum && PM.curriculum.moveUnlocked) {
+      moves = moves.filter(function (m) { return PM.curriculum.moveUnlocked(m.kind); });
+    }
+    // A battle always has at least the basic move, even in a broken save.
+    return moves.length ? moves : PM.data.movesFor(SP[mon.sp]).slice(0, 1);
+  }
+
+  // Early enemies use the same small move set as the player, but their levels
+  // still run ahead. A small grace keeps the first two badges from turning a
+  // one-move tutorial into a damage race.
+  function enemyGrace() {
+    var badges = PM.curriculum ? PM.curriculum.badgeCount() : 17;
+    if (badges < 2) return 0.65;
+    if (badges < 5) return 0.85;
+    return 1;
+  }
+
   async function doFight() {
     var mon = activePlayer();
-    var moves = PM.data.movesFor(SP[mon.sp]);
+    var moves = availableMoves(mon);
     B.moveMenu = true;
     var idx = await askMenu({
       options: moves.map(function (m) { return m.name; }),
@@ -219,7 +266,7 @@
     var move = moves[idx];
     var ch = await pickChallenge(B.topic, B.tier, move.kind);
 
-    var ok = await PM.ui.challenge(ch, 'BATTLE');
+    var ok = await PM.ui.challenge(ch, challengeTitle());
     if (ok === null) return false;
     markUsed(ch);
     if (!ok) {
@@ -288,7 +335,7 @@
 
     var enemy = B.enemies[B.ei];
     var ch = await pickChallenge(typeOf(enemy), B.tier, 'mc');
-    var ok = await PM.ui.challenge(ch, 'BATTLE');
+    var ok = await PM.ui.challenge(ch, challengeTitle());
     if (ok === null) return false;
     markUsed(ch);
     PM.state.capsules--;
@@ -320,10 +367,11 @@
     var mon = activePlayer();
     if (!enemy || enemy.hp <= 0 || !mon || mon.hp <= 0) return;
 
-    var moves = PM.data.movesFor(SP[enemy.sp]);
+    var moves = availableMoves(enemy);
     var move = moves[PM.rand(moves.length)];
     await say(name(enemy) + ' used ' + move.name + '!');
     var d = damage(enemy, mon, move.power);
+    d.dmg = Math.max(1, Math.floor(d.dmg * enemyGrace()));
     if (d.eff === 2) await say("It's super effective!");
     if (d.eff === 0.5) await say("It's not very effective...");
     mon.hp = Math.max(0, mon.hp - d.dmg);
@@ -365,7 +413,7 @@
   function gainXp(mon, amount) {
     var msgs = [];
     mon.xp += amount;
-    while (mon.xp >= mon.lv * 8 && mon.lv < 40) {
+    while (mon.xp >= mon.lv * 8 && mon.lv < 70) {
       mon.xp -= mon.lv * 8;
       var oldMax = stats(mon).maxHp;
       mon.lv++;

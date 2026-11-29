@@ -4,6 +4,11 @@ This file records the choices made while building the pythomon game.
 Each entry names the instructions it serves.
 The instructions are in INSTRUCTIONS.md.
 
+Decisions 1 to 21 record the original build. Some are historical where later
+work supersedes them; the superseding entries below name the owning document.
+Decisions 22 to 30 record the current direction. The documentation index is
+[README.md](README.md).
+
 Decision 1: one challenge source. Serves instruction 8. The game reads its
 questions from the pools in src/challenges.js. It calls no external API, so it
 works offline.
@@ -125,3 +130,107 @@ a keeper explains the move. RIVAL battles sit on ROUTE 1, BOOL BRIDGE,
 STACKTON and CORE CITY. TEAM TRACEBACK grunts guard each new leg. The tower
 gate needs eight badges. BYTE HOUSE and MOVE HOUSE hold a keeper and a child;
 the keeper gives one gift, once.
+
+Decision 22: English only. The game, the question bank, the dialogue and every
+document are in English. Proper names keep their published spelling. No
+localization layer is planned. Owning document: PRODUCT.md.
+
+Decision 23: static GitHub Pages hosting. The app is a static Vite build served
+from the repository's GitHub Pages site with `VITE_BASE=/pythomon/`. There is no
+application server, no repository secret and no server-side key. Saves and
+user-supplied AI keys live in the browser. Owning documents: GITHUB_HOSTING.md
+and PRIVACY_AND_SECURITY.md.
+
+Decision 24: OpenRouter-first AI challenger. Superseded by Decision 35. The
+optional live challenger originally used `https://openrouter.ai/api/v1`, with a
+key supplied by each player and stored in `localStorage` under
+`pythomon.ai.v1`. Owning document: AI.md.
+
+Decision 25: serious/didactic game classification. Pythomon is a serious game
+and a didactic game with gamification elements. It is not game-based learning in
+the course's strict definition, because it is not an existing commercial game
+repurposed for teaching. Owning document: COURSE_CONTEXT.md.
+
+Decision 26: course alignment priorities. Debriefing, explicit objectives,
+zone-of-proximal-development and Flow adaptation, formative analytics, a teacher
+role and optional cooperation are the gaps that connect the game to the course.
+Debriefing and objectives come first. Owning documents: COURSE_CONTEXT.md and
+ROADMAP.md.
+
+Decision 27: adaptive learning model. Supersedes Decision 18. Record one event
+per answer, estimate mastery per topic with Elo first and BKT only if a mastery
+probability is needed, and select questions with a predicted success of 70 to
+85 percent. Owning document: ADAPTIVE_LEARNING.md.
+
+Decision 28: multiplayer static-first. Hotseat and asynchronous seeded
+challenges fit GitHub Pages. Trystero can add peer-to-peer WebRTC with public
+signalling. PartyKit or Colyseus are reserved for authoritative play. A seeded
+RNG is required first. Owning document: MULTIPLAYER.md.
+
+Decision 29: refactor and frameworks. New modules use TypeScript; existing
+modules gain JSDoc and `checkJs`. Zod validates data at the boundaries. Preact
+handles non-canvas UI such as the AI settings modal. ESLint, Prettier, knip and
+ts-morph support the work. The custom canvas renderer stays; no Phaser or Kaplay
+migration. Owning documents: REFACTOR_PLAN.md and CODE_STYLE.md.
+
+Decision 30: documentation first. The documentation set is written and
+reviewed before implementation. It is indexed in README.md, uses the Current,
+Planned, Historical and Reference labels, and gives each topic one owning
+document. Owning document: README.md.
+
+Decision 31: Preact settings modal. The AI settings live in a Preact and htm
+modal outside the canvas, reachable from the title and pause menus. The key is
+masked and stored only in browser localStorage. Owning document: AI.md.
+
+Decision 32: Elo mastery and ZPD selection. One event per answer, an Elo rating
+per topic and a chooser that prefers 70 to 85 percent predicted success. The
+initial rating is 1100, 1300 or 1500 for the chosen tier; question difficulty
+starts from 900, 1100 or 1300 plus a kind offset. Owning document:
+ADAPTIVE_LEARNING.md.
+
+Decision 33: seeded RNG and asynchronous challenges. Gameplay randomness goes
+through PM.rng, and a challenge URL fixes topic, tier, kind, count and seed.
+The result is a share code. Hotseat and network play remain planned. Owning
+document: MULTIPLAYER.md.
+
+Decision 34: local mastery view and export. The pause menu shows per-topic
+ratings and accuracy and exports a versioned JSON file with the answer log and
+debrief notes, never the AI key. Owning document: ADAPTIVE_LEARNING.md.
+
+Decision 35: provider-neutral AI challenger with an OpenRouter default. The game
+speaks the OpenAI chat-completions protocol. The default profile is
+`https://openrouter.ai/api/v1` with `particle-ai/particle-1:free`; the player
+can replace the endpoint, key and model, and a local endpoint may run keyless.
+The app bundles no key; the player enters one in AI SETTINGS. The static bank
+remains the fallback. Owning documents: AI.md and PROMPTS.md.
+
+Decision 36: full curriculum with a slow ramp. The track is 6 parts, 18 regions
+and 54 lessons. One lesson teaches one idea. Battle moves open in order: TAP
+first, PUSH after two badges, BREAK after five. The Codex reading stays open;
+practice opens one lesson at a time. Owning document: CURRICULUM.md.
+
+Decision 37: a long story with three endings. Serpentia's narrative runs 18
+chapters across the same 18 regions. The Story Codex chapters follow the map
+order; the Source offers DELETE, PASS and CATCH, with CATCH as the true ending.
+Owning document: STORY.md.
+
+Decision 38: Open Math Model credit. The game footer names Open Math Model and
+links to the OpenMathModel project. The mark in `public/open-math-model.svg` is
+an original wordmark, because no upstream logo carries a reuse licence. An
+official asset replaces it only with the owner's permission. Owning document:
+SPONSORS.md.
+
+Decision 39: nine underlayer regions. Regions 10 to 18 use one 20 by 18 map
+each, a shared gym interior, nine leaders and badges 9 to 17. The gate under
+Core City opens after Null. The original eight badges keep their numbers, so an
+old save still loads. Owning documents: CURRICULUM.md and STORY.md.
+
+Decision 40: skill tree and drill. The Codex has a SKILLS tab with the 54
+lessons as nodes. A drill asks one multiple-choice, one fill and one code
+question; two correct answers secure the lesson. Reading stays open; practice
+still opens one lesson at a time. Owning documents: CURRICULUM.md and
+APP_AUDIT.md.
+
+Decision 41: three practice sets per new topic. Each of the 11 new topics has a
+novice, apprentice and adept set of one multiple-choice, one fill and one code
+question, for 99 offline questions. Owning document: CURRICULUM.md.

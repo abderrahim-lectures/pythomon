@@ -8,6 +8,12 @@
   var nameState = null;
   var endingState = null;
   var pauseOpen = false;
+  var progressOpen = false;
+  var progressPage = 0;
+  var teacherOpen = false;
+  var teacherPage = 0;
+  var hotseatPending = false;
+  var challenge = null;
   var flash = 0;
   var wasBattle = false;
   var introT = 0;
@@ -64,6 +70,13 @@
       potions: 2,
       capsules: 3,
       flags: {},
+      hotseat: false,
+      mastery: {},
+      masteryMode: 'elo',
+      answerLog: [],
+      debriefs: [],
+      codexSeen: [],
+      codexDone: [],
       map: 'home',
       x: 5,
       y: 5,
@@ -110,9 +123,14 @@
     st.battleCodes = Array.isArray(st.battleCodes)
       ? st.battleCodes.filter(function (c) { return typeof c === 'string'; }) : [];
     st.flags = (st.flags && typeof st.flags === 'object' && !Array.isArray(st.flags)) ? st.flags : {};
+    st.hotseat = !!st.hotseat;
     st.potions = isNum(st.potions) && st.potions > 0 ? Math.floor(st.potions) : 0;
     st.capsules = isNum(st.capsules) && st.capsules > 0 ? Math.floor(st.capsules) : 0;
     if (!isNum(st.startedAt)) st.startedAt = Date.now();
+    if (PM.mastery && PM.mastery.sanitizeState) PM.mastery.sanitizeState(st);
+    if (PM.curriculum && PM.curriculum.clean) PM.curriculum.clean(st);
+    st.codexSeen = Array.isArray(st.codexSeen) ? st.codexSeen : [];
+    st.codexDone = Array.isArray(st.codexDone) ? st.codexDone : [];
     st.pcSeen = (st.pcSeen && typeof st.pcSeen === 'object' && !Array.isArray(st.pcSeen)) ? st.pcSeen : {};
     var party = Array.isArray(st.party) ? st.party : [];
     st.party = [];
@@ -120,7 +138,7 @@
       if (!m || typeof m !== 'object' || !m.sp || !PM.data.SPECIES[m.sp]) return;
       var mon = {
         sp: m.sp,
-        lv: isNum(m.lv) ? PM.clamp(Math.floor(m.lv), 1, 40) : 5,
+        lv: isNum(m.lv) ? PM.clamp(Math.floor(m.lv), 1, 70) : 5,
         hp: 0,
         xp: isNum(m.xp) && m.xp > 0 ? Math.floor(m.xp) : 0
       };
@@ -179,7 +197,8 @@
       PM.state = st;
       // Only a real leader id can rebuild a gym; anything else would leave a
       // gym whose leader script cannot start a battle.
-      PM.world.gym = s.gym && PM.data.trainers[s.gym.leader] ? { leader: s.gym.leader } : null;
+      var gymTrainer = s.gym && PM.data.trainers[s.gym.leader];
+      PM.world.gym = gymTrainer && gymTrainer.leader ? { leader: s.gym.leader } : null;
       PM.world.gymReturn = restoreReturn(s.gymReturn);
       PM.world.centerReturn = restoreReturn(s.centerReturn);
       var last = safePlace(s.lastCenter && s.lastCenter.map, s.lastCenter && s.lastCenter.x,
@@ -286,15 +305,16 @@
       ctx.fillRect(tr + 2, 83 - th, 2, 2);
     }
 
-    // the serpent
+    // the title mascot
     var bob = Math.sin(title.t / 26) * 2;
-    PM.art.drawBeast(ctx, PM.data.SPECIES.ouroboros, 40, 38 + bob, { scale: 2 });
+    PM.art.titleSnake(ctx, 40, 38 + bob, title.t);
 
     // logo
     PM.textCenter('PYTHOMON', 80, 7, '#0a1611', 16);
     PM.textCenter('PYTHOMON', 79, 6, '#f8f0cf', 16);
+    var subBlink = Math.floor(title.t / 24) % 2 === 0;
     PM.textCenter('SERPENTIA', 80, 26, '#0a1611', 8);
-    PM.textCenter('SERPENTIA', 79, 25, '#f2d24b', 8);
+    PM.textCenter('SERPENTIA', 79, 25, subBlink ? '#f2d24b' : '#fff1a8', 8);
 
     if (Math.floor(title.t / 30) % 2 === 0) {
       PM.textCenter('PRESS  START', 80, 127, '#0a1611');
@@ -322,8 +342,8 @@
     title.busy = true;
     try {
       var hasSave = PM.save.exists();
-      var opts = hasSave ? ['CONTINUE', 'NEW GAME', 'HOW TO PLAY'] : ['NEW GAME', 'HOW TO PLAY'];
-      var i = await PM.ui.choose(opts, { x: 28, y: 74, w: 104, h: opts.length * 14 + 8, cancelable: true });
+      var opts = hasSave ? ['CONTINUE', 'NEW GAME', 'HOW TO PLAY', '2P CO-OP', '2P VERSUS', 'AI SETTINGS'] : ['NEW GAME', 'HOW TO PLAY', '2P CO-OP', '2P VERSUS', 'AI SETTINGS'];
+      var i = await PM.ui.choose(opts, { x: 28, y: PM.isTouch() ? 60 : 74, w: 104, h: opts.length * 13 + 8, cancelable: true, font: PM.isTouch() ? 6 : 7 });
       if (i < 0) { title.started = false; return; }
       var choice = opts[i];
       if (choice === 'CONTINUE') {
@@ -335,6 +355,18 @@
         scene = 'tier';
         tierState.idx = 0;
         PM.audio.select();
+      } else if (choice === '2P CO-OP') {
+        hotseatPending = true;
+        scene = 'tier';
+        tierState.idx = 0;
+        PM.audio.select();
+      } else if (choice === '2P VERSUS') {
+        PM.startVersus();
+        return;
+      } else if (choice === 'AI SETTINGS') {
+        await PM.aiSettings.open();
+        title.started = false;
+        return;
       } else {
         var help = PM.isTouch() ? [
           'MOVE: THE D-PAD.',
@@ -529,6 +561,8 @@
   /* ---------------- intro ---------------- */
   async function startIntro(name, tier) {
     PM.state = newState(name, tier);
+    PM.state.hotseat = !!hotseatPending;
+    hotseatPending = false;
     PM.world.gym = null;
     PM.world.gymReturn = null;
     PM.world.centerReturn = null;
@@ -619,8 +653,8 @@
   async function openPause() {
     if (pauseOpen || PM.world.running || PM.world.busy) return;
     pauseOpen = true;
-    var opts = ['PYTHON', 'PARTY', 'BAG', 'SAVE', 'EXIT'];
-    var i = await PM.ui.choose(opts, { x: 92, y: 58, w: 64, h: 78, cancelable: true });
+    var opts = ['PYTHON', 'SKILLS', 'TEACH', 'PARTY', 'BAG', 'SAVE', 'EXPORT', 'AI KEY', 'CODEX', 'EXIT'];
+    var i = await PM.ui.choose(opts, { x: 92, y: 8, w: 64, h: 134, cancelable: true, font: PM.isTouch() ? 6 : 7 });
     if (i < 0) { pauseOpen = false; return; }
     pauseOpen = false;
     var choice = opts[i];
@@ -635,6 +669,14 @@
         PM.toast('REWARD +1');
         PM.autosave();
       }
+    } else if (choice === 'SKILLS') {
+      progressPage = 0;
+      progressOpen = true;
+      return;
+    } else if (choice === 'TEACH') {
+      teacherPage = 0;
+      teacherOpen = true;
+      return;
     } else if (choice === 'PARTY') {
       if (!PM.state.party.length) {
         await PM.say(['You have no pythomon yet.', 'ADA has three waiting in the lab.']);
@@ -650,6 +692,17 @@
     } else if (choice === 'SAVE') {
       if (saveGame()) { PM.audio.select(); PM.toast('GAME SAVED'); }
       else PM.toast(PM.world._suspendSave ? 'SAVE OFF IN DEBUG' : 'SAVE FAILED');
+    } else if (choice === 'EXPORT') {
+      exportProgress();
+      return;
+    } else if (choice === 'AI KEY') {
+      await PM.aiSettings.open();
+      return;
+    } else if (choice === 'CODEX') {
+      var codexResult = await PM.codex.open();
+      if (codexResult && codexResult.practise) await PM.codex.practise(codexResult.practise);
+      if (codexResult && codexResult.drill) await PM.codex.drill(codexResult.drill);
+      return;
     } else if (choice === 'EXIT') {
       var yes = await PM.ui.ask('Return to the title screen?');
       if (yes) {
@@ -663,30 +716,128 @@
     }
   }
 
+  function exportProgress() {
+    if (!PM.state) { PM.toast('NO DATA'); return; }
+    var data = {
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      tier: PM.state.tier,
+      mastery: PM.state.mastery || {},
+      answerLog: PM.state.answerLog || [],
+      debriefs: PM.state.debriefs || [],
+      curriculum: {
+        seen: PM.state.codexSeen || [],
+        done: PM.state.codexDone || []
+      }
+    };
+    try {
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'pythomon-progress.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      PM.toast('PROGRESS EXPORTED');
+    } catch (error) {
+      console.error('progress export failed', error);
+      PM.toast('EXPORT FAILED');
+    }
+  }
+
+  var TOPIC_LABELS = {
+    int: 'INT', bool: 'BOOL', str: 'STR', list: 'LIST', dict: 'DICT', class: 'CLASS',
+    basics: 'BASIC', control: 'LOOP', func: 'FUNC', module: 'MOD', oop: 'OOP',
+    typing: 'TYPE', file: 'FILE', data: 'DATA', error: 'EXC', iter: 'ITER',
+    concurrency: 'ASYNC'
+  };
+
+  function topicLabel(topic) {
+    return TOPIC_LABELS[topic] || String(topic).toUpperCase().slice(0, 6);
+  }
+
+  function drawProgressCard() {
+    PM.ui.frame(4, 6, 152, 132);
+    PM.textCenter('PROGRESS', 80, 12, PM.C.ink, 8);
+    PM.text('P' + (progressPage + 1) + '/3', 128, 12, PM.C.grey, 6);
+    var mode = PM.mastery ? PM.mastery.mode() : 'elo';
+    var target = PM.curriculum ? Math.round(PM.curriculum.targetRate() * 100) : 78;
+    PM.textCenter('ADAPTIVE ON · ' + mode.toUpperCase() + ' ' + target + '%', 80, 23, PM.C.green, 6);
+    var rows = PM.mastery ? PM.mastery.summary() : [];
+    var pageRows = rows.slice(progressPage * 8, progressPage * 8 + 8);
+    pageRows.forEach(function (r, i) {
+      var y = 40 + i * 10;
+      PM.text(topicLabel(r.topic), 10, y, PM.C.ink, 7);
+      var score = mode === 'bkt'
+        ? Math.round((r.bkt || 0) * 100)
+        : Math.round(((r.rating - 800) / 800) * 100);
+      score = Math.max(0, Math.min(100, score));
+      PM.text(String(score), 58, y, PM.C.grey, 7);
+      PM.rect(76, y + 2, 24, 5, PM.C.paperShade);
+      PM.rect(76, y + 2, Math.round((24 * score) / 100), 5, PM.C.green);
+      PM.text(r.answered ? String(Math.round(r.accuracy * 100)) : '--', 106, y, PM.C.grey, 7);
+    });
+    PM.text('L/R PAGE   A/B BACK', 10, 118, PM.C.ink, 6);
+    PM.text('START MODE', 10, 124, PM.C.ink, 6);
+  }
+
+  function drawTeacherCard() {
+    PM.ui.frame(4, 6, 152, 132);
+    PM.textCenter('TEACHER', 80, 12, PM.C.ink, 8);
+    PM.text('P' + (teacherPage + 1) + '/3', 128, 12, PM.C.grey, 6);
+    var rows = PM.mastery ? PM.mastery.summary() : [];
+    var total = 0, correct = 0;
+    rows.forEach(function (r) { total += r.answered; correct += r.correct; });
+    var badges = 0;
+    for (var b = 1; b <= 17; b++) if (PM.flag('badge' + b)) badges += 1;
+    var codex = PM.curriculum ? PM.curriculum.stats() : { done: 0, total: 54 };
+    PM.text((PM.state.name || 'NOVA') + ' · ' + PM.state.tier.toUpperCase(), 10, 24, PM.C.green, 6);
+    PM.text('BADGES ' + badges + '/17   WINS ' + (PM.state.battles || 0), 10, 34, PM.C.grey, 6);
+    PM.text('ANSWERED ' + total + '   ACC ' + (total ? Math.round((correct / total) * 100) + '%' : '--'), 10, 44, PM.C.grey, 6);
+    PM.text('CODEX ' + codex.done + '/' + codex.total, 10, 54, PM.C.grey, 6);
+    PM.text((PM.mastery ? PM.mastery.mode().toUpperCase() : 'ELO') + ' · ADAPT', 86, 54, PM.C.grey, 6);
+    var pageRows = rows.slice(teacherPage * 6, teacherPage * 6 + 6);
+    pageRows.forEach(function (r, i) {
+      var y = 62 + i * 9;
+      PM.text(topicLabel(r.topic), 10, y, PM.C.ink, 6);
+      PM.text(String(r.answered), 80, y, PM.C.grey, 6);
+      PM.text(r.answered ? String(Math.round(r.accuracy * 100)) : '--', 116, y, PM.C.grey, 6);
+    });
+    PM.text('L/R PAGE   A/B BACK', 10, 120, PM.C.ink, 6);
+    PM.text('START EXPORT', 10, 126, PM.C.ink, 6);
+  }
+
   function drawPauseCard() {
     if (!pauseOpen) return;
-    PM.ui.frame(4, 58, 84, 78);
-    PM.text(PM.state.name, 10, 64, PM.C.ink);
-    PM.text('TIER ' + PM.state.tier.toUpperCase().slice(0, 3), 10, 74, PM.C.grey);
-    PM.text('BADGES', 10, 87, PM.C.grey);
-    var flags = [
-      ['badge1', '#e0603f'], ['badge2', '#5cc46a'],
-      ['badge3', '#4a9fd8'], ['badge4', '#d8a63b'],
-      ['badge5', '#9b6cd8'], ['badge6', '#4a9fd8'],
-      ['badge7', '#d8a63b'], ['badge8', '#e0603f']
-    ];
+    PM.ui.frame(4, 44, 84, 92);
+    PM.text(PM.state.name, 10, 50, PM.C.ink);
+    PM.text('TIER ' + PM.state.tier.toUpperCase().slice(0, 3), 10, 60, PM.C.grey);
+    if (PM.world.mapId === 'gym' && PM.world.gym && PM.data.GYM_OBJECTIVES) {
+      var goal = PM.data.GYM_OBJECTIVES[PM.world.gym.leader];
+      if (goal) PM.text('GOAL ' + goal.topic.toUpperCase(), 10, 68, PM.C.green, 6);
+    }
+    // A visible sign that question selection is adapting to the player.
+    var target = PM.curriculum ? Math.round(PM.curriculum.targetRate() * 100) : 78;
+    PM.rect(10, 77, 4, 4, PM.C.green);
+    PM.text('ADAPT ' + target, 16, 76, PM.C.green, 6);
+    PM.text('BADGES', 10, 82, PM.C.grey);
+    var badgeColors = ['#e0603f', '#5cc46a', '#4a9fd8', '#d8a63b', '#9b6cd8'];
+    var flags = [];
+    for (var bi = 1; bi <= 17; bi++) flags.push(['badge' + bi, badgeColors[(bi - 1) % badgeColors.length]]);
     flags.forEach(function (b, i) {
-      var x = 10 + (i % 4) * 12, y = 96 + Math.floor(i / 4) * 10;
+      var x = 10 + (i % 6) * 10, y = 89 + Math.floor(i / 6) * 8;
       if (PM.flag(b[0])) {
-        PM.rect(x, y, 8, 8, b[1]);
-        PM.rect(x, y, 8, 1, PM.C.outline);
-        PM.rect(x, y + 7, 8, 1, PM.C.outline);
+        PM.rect(x, y, 6, 6, b[1]);
+        PM.rect(x, y, 6, 1, PM.C.outline);
+        PM.rect(x, y + 5, 6, 1, PM.C.outline);
       } else {
-        PM.rect(x, y, 8, 8, '#c9c9b8');
+        PM.rect(x, y, 6, 6, '#c9c9b8');
       }
     });
-    PM.text('TEAM ' + PM.state.party.length + '/6', 10, 115, PM.C.grey);
-    PM.text('CAP ' + PM.state.capsules + '  POT ' + PM.state.potions, 10, 125, PM.C.grey, 6);
+    PM.text('TEAM ' + PM.state.party.length + '/6', 10, 112, PM.C.grey);
+    PM.text('CAP ' + PM.state.capsules + '  POT ' + PM.state.potions, 10, 121, PM.C.grey, 6);
   }
 
   /* ---------------- ending ---------------- */
@@ -736,6 +887,222 @@
     }
   }
 
+  PM.progressActive = function () { return progressOpen; };
+  PM.teacherActive = function () { return teacherOpen; };
+  PM.returnToTitle = function () {
+    challenge = null;
+    progressOpen = false;
+    teacherOpen = false;
+    if (PM.codex && PM.codex.active) PM.codex.close();
+    if (PM.net) PM.net.close();
+    if (PM.netbattle) PM.netbattle.close();
+    scene = 'title';
+    title.started = false;
+    title.busy = false;
+  };
+  PM.startVersus = function () {
+    PM.world._suspendSave = true;
+    PM.state = newState('VERSUS', 'apprentice');
+    PM.state.party = [PM.makeMon('intiger', 10)];
+    scene = 'versus';
+    PM.versus.start();
+  };
+  PM.challengeInfo = function () {
+    return challenge ? {
+      topic: challenge.topic, tier: challenge.tier, total: challenge.total,
+      index: challenge.index, correct: challenge.correct, done: challenge.done,
+      seed: challenge.seed, players: challenge.players,
+      scores: challenge.scores.slice(), turn: challenge.turn
+    } : null;
+  };
+
+  /* ---------------- seeded challenge ---------------- */
+  function challengeConfig(q) {
+    var topic = q.get('topic') || 'int';
+    if (!PM.challenges[topic] || topic === 'byId') topic = 'int';
+    var tier = q.get('tier') || 'novice';
+    if (!PM.challenges[topic] || !PM.challenges[topic][tier]) tier = 'novice';
+    var kind = q.get('kind') || '';
+    if (['mc', 'fill', 'code'].indexOf(kind) < 0) kind = '';
+    var count = parseInt(q.get('n') || '5', 10);
+    if (!isFinite(count)) count = 5;
+    count = Math.max(1, Math.min(10, count));
+    var seed = parseInt(q.get('seed') || '1', 10);
+    seed = (seed >>> 0) || 1;
+    var players = q.get('players') === '2' ? 2 : 1;
+    return { topic: topic, tier: tier, kind: kind, count: count, seed: seed, players: players };
+  }
+
+  function startChallenge(config, room) {
+    var topic = config.topic;
+    var tier = config.tier;
+    var kind = config.kind;
+    var count = config.count;
+    var seed = config.seed;
+    var players = config.players || 1;
+
+    PM.world._suspendSave = true;
+    PM.rng.seed(seed);
+    PM.state = newState('GUEST', tier);
+    PM.state.party = [PM.makeMon('zeroling', 8)];
+    var used = [];
+    var questions = [];
+    for (var i = 0; i < count; i++) {
+      var next = PM.challenges.get(topic, tier, kind || null, used);
+      if (!next) break;
+      used.push(next.id);
+      questions.push(next);
+    }
+    challenge = {
+      topic: topic, tier: tier, kind: kind || 'any', seed: seed,
+      total: questions.length, index: 0, correct: 0, wrong: 0,
+      players: players, scores: [0, 0], turn: 0,
+      room: !!room, published: false,
+      questions: questions, busy: false, done: questions.length === 0,
+      startedAt: Date.now(), finishedAt: 0
+    };
+    scene = 'challenge';
+  }
+
+  function updateRoom() {
+    if (!PM.net) return;
+    if (PM.input.pressed('b') || PM.input.pressed('start')) {
+      PM.net.close();
+      scene = 'title';
+      title.started = false;
+      return;
+    }
+    if (PM.net.status === 'error') {
+      if (PM.input.pressed('a')) {
+        PM.net.close();
+        scene = 'title';
+        title.started = false;
+      }
+      return;
+    }
+    if (!challenge && PM.net.config && PM.net.status === 'playing') {
+      startChallenge(PM.net.config, true);
+    }
+  }
+
+  function renderRoom() {
+    PM.rect(0, 0, 160, 144, '#0d1a14');
+    PM.ui.frame(6, 24, 148, 106);
+    PM.textCenter('ROOM', 80, 32, PM.C.ink, 8);
+    PM.textCenter(PM.net && PM.net.code ? PM.net.code : '----', 80, 50, PM.C.green, 8);
+    if (PM.net && PM.net.error) {
+      PM.textCenter('CONNECTION FAILED', 80, 66, PM.C.red, 6);
+      PM.wrap(PM.net.error, 20).slice(0, 2).forEach(function (line, i) {
+        PM.textCenter(line, 80, 78 + i * 10, PM.C.grey, 6);
+      });
+      PM.textCenter('A: BACK', 80, 114, PM.C.grey, 6);
+      return;
+    }
+    if (PM.net && PM.net.config) {
+      PM.textCenter(PM.net.config.topic.toUpperCase() + ' · ' + PM.net.config.tier.toUpperCase(), 80, 66, PM.C.ink, 6);
+      PM.textCenter('Q ' + PM.net.config.count + ' · SEED ' + PM.net.config.seed, 80, 78, PM.C.grey, 6);
+    }
+    PM.textCenter(PM.net && PM.net.status === 'playing' ? 'STARTING' : 'WAITING FOR PLAYER 2', 80, 96, PM.C.grey, 6);
+    PM.textCenter('B: LEAVE', 80, 114, PM.C.grey, 6);
+  }
+
+  function updateChallenge() {
+    if (!challenge) return;
+    if (challenge.done) {
+      if (challenge.room && !challenge.published && PM.net) {
+        challenge.published = true;
+        PM.net.publishScore({
+          correct: challenge.correct,
+          total: challenge.total,
+          ms: Math.max(0, Math.round(((challenge.finishedAt || Date.now()) - challenge.startedAt) / 1000))
+        });
+      }
+      if (PM.input.pressed('a') || PM.input.pressed('b') || PM.input.pressed('start')) {
+        if (challenge.room && PM.net) PM.net.close();
+        challenge = null;
+        scene = 'title';
+        title.started = false;
+      }
+      return;
+    }
+    if (challenge.busy) return;
+    challenge.busy = true;
+    var question = challenge.questions[challenge.index];
+    var player = challenge.players === 2 ? challenge.turn % 2 : 0;
+    var title = challenge.players === 2 ? 'PLAYER ' + (player + 1) : 'CHALLENGE';
+    PM.pc.open(question, { title: title }).then(function (ok) {
+      if (!challenge) return;
+      challenge.busy = false;
+      challenge.index += 1;
+      challenge.turn += 1;
+      if (ok === true) {
+        challenge.correct += 1;
+        challenge.scores[player] += 1;
+      } else if (ok === false) {
+        challenge.wrong += 1;
+      }
+      if (challenge.index >= challenge.total) {
+        challenge.done = true;
+        challenge.finishedAt = Date.now();
+      }
+    }, function () {
+      if (!challenge) return;
+      challenge.busy = false;
+      challenge.index += 1;
+      challenge.turn += 1;
+      if (challenge.index >= challenge.total) {
+        challenge.done = true;
+        challenge.finishedAt = Date.now();
+      }
+    });
+  }
+
+  function renderChallenge() {
+    PM.rect(0, 0, 160, 144, '#0d1a14');
+    if (!challenge) return;
+    if (challenge.done) {
+      PM.ui.frame(6, 24, 148, 106);
+      PM.textCenter('CHALLENGE DONE', 80, 32, PM.C.ink, 8);
+      var seconds = Math.max(0, Math.round(((challenge.finishedAt || Date.now()) - challenge.startedAt) / 1000));
+      if (challenge.room && PM.net) {
+        PM.textCenter('YOU ' + challenge.correct + ' / ' + challenge.total, 80, 50, PM.C.green, 8);
+        var peer = PM.net.peerScore();
+        PM.textCenter(peer
+          ? 'PEER ' + peer.correct + ' / ' + peer.total
+          : 'WAITING FOR PEER', 80, 64, PM.C.grey, 8);
+        PM.textCenter('ROOM ' + PM.net.code, 80, 82, PM.C.grey, 6);
+        PM.textCenter(seconds + ' SECONDS', 80, 94, PM.C.grey, 6);
+        PM.textCenter('A: LEAVE', 80, 114, PM.C.grey, 6);
+        return;
+      }
+      if (challenge.players === 2) {
+        PM.textCenter('P1 ' + challenge.scores[0] + '   P2 ' + challenge.scores[1], 80, 50, PM.C.green, 8);
+        var verdict = challenge.scores[0] === challenge.scores[1]
+          ? 'DRAW'
+          : 'PLAYER ' + (challenge.scores[0] > challenge.scores[1] ? 1 : 2) + ' WINS';
+        PM.textCenter(verdict, 80, 66, PM.C.ink, 8);
+        PM.textCenter(seconds + ' SECONDS', 80, 78, PM.C.grey, 6);
+        var duelCode = 'PYT-DUEL-' + challenge.topic.toUpperCase() + '-' +
+          challenge.scores[0] + '-' + challenge.scores[1] + '-' + challenge.seed;
+        PM.textCenter('SHARE CODE', 80, 88, PM.C.grey, 6);
+        PM.textCenter(duelCode, 80, 96, PM.C.ink, 6);
+      } else {
+        PM.textCenter('SCORE ' + challenge.correct + ' / ' + challenge.total, 80, 50, PM.C.green, 8);
+        PM.textCenter(seconds + ' SECONDS', 80, 64, PM.C.grey, 6);
+        var code = 'PYT-' + challenge.topic.toUpperCase() + '-' +
+          challenge.correct + '/' + challenge.total + '-' + seconds + 's-' + challenge.seed;
+        PM.textCenter('SHARE CODE', 80, 82, PM.C.grey, 6);
+        PM.textCenter(code, 80, 92, PM.C.ink, 6);
+      }
+      PM.textCenter('A: TITLE', 80, 114, PM.C.grey, 6);
+      return;
+    }
+    PM.textCenter('CHALLENGE', 80, 10, '#f8f0cf', 8);
+    PM.textCenter(challenge.topic.toUpperCase() + ' · ' + challenge.tier.toUpperCase(), 80, 24, '#e8b93b', 6);
+    PM.textCenter('QUESTION ' + Math.min(challenge.index + 1, challenge.total) + ' / ' + challenge.total, 80, 34, '#8899a6', 6);
+    PM.textCenter('SCORE ' + challenge.correct, 80, 44, '#5cc46a', 6);
+  }
+
   PM.ending = function () {
     scene = 'ending';
     endingState = { credits: false };
@@ -774,6 +1141,50 @@
 
     if (battleNow) PM.tickBattle();
 
+    if (PM.aiSettings && PM.aiSettings.active) {
+      PM.input.endFrame();
+      return;
+    }
+
+    if (PM.codex && PM.codex.active) {
+      PM.input.endFrame();
+      return;
+    }
+
+    if (PM.debrief && PM.debrief.active) {
+      PM.debrief.tick();
+      PM.input.endFrame();
+      return;
+    }
+
+    if (progressOpen) {
+      if (PM.input.pressed('start')) {
+        if (PM.mastery) PM.mastery.setMode(PM.mastery.mode() === 'bkt' ? 'elo' : 'bkt');
+      } else if (PM.input.pressed('right')) {
+        progressPage = Math.min(2, progressPage + 1);
+      } else if (PM.input.pressed('left')) {
+        progressPage = Math.max(0, progressPage - 1);
+      } else if (PM.input.pressed('a') || PM.input.pressed('b')) {
+        progressOpen = false;
+      }
+      PM.input.endFrame();
+      return;
+    }
+
+    if (teacherOpen) {
+      if (PM.input.pressed('start')) {
+        exportProgress();
+      } else if (PM.input.pressed('right')) {
+        teacherPage = Math.min(2, teacherPage + 1);
+      } else if (PM.input.pressed('left')) {
+        teacherPage = Math.max(0, teacherPage - 1);
+      } else if (PM.input.pressed('a') || PM.input.pressed('b')) {
+        teacherOpen = false;
+      }
+      PM.input.endFrame();
+      return;
+    }
+
     if (PM.pc.active) {
       PM.pc.tick();
       PM.input.endFrame();
@@ -800,6 +1211,14 @@
       }
     } else if (scene === 'ending') {
       updateEnding();
+    } else if (scene === 'challenge') {
+      updateChallenge();
+    } else if (scene === 'room') {
+      updateRoom();
+    } else if (scene === 'netversus') {
+      // The netbattle loop is asynchronous; its menus and PC handle input.
+    } else if (scene === 'versus') {
+      // The versus loop is asynchronous; its menus and PC handle input.
     }
 
     PM.input.endFrame();
@@ -811,15 +1230,22 @@
     else if (scene === 'name') drawName();
     else if (scene === 'intro') drawIntro();
     else if (scene === 'ending') drawEnding();
+    else if (scene === 'challenge') renderChallenge();
+    else if (scene === 'room') renderRoom();
+    else if (scene === 'netversus') PM.netbattle.render();
+    else if (scene === 'versus') PM.versus.render();
     else if (scene === 'world') {
       if (PM.battleActive()) PM.renderBattle();
       else PM.world.render();
     }
 
+    if (progressOpen && scene === 'world') drawProgressCard();
+    if (teacherOpen && scene === 'world') drawTeacherCard();
     if (pauseOpen && scene === 'world') drawPauseCard();
     PM.ui.render();
     PM.drawToast();
     PM.pc.render();
+    if (PM.debrief && PM.debrief.active) PM.debrief.render();
 
     if (flash > 0) {
       PM.ctx.globalAlpha = Math.min(0.85, flash / 10);
@@ -868,6 +1294,20 @@
     if (s >= 2) s = Math.floor(s);
     else s = Math.max(1, Math.round(s * 4) / 4);
     document.documentElement.style.setProperty('--scale', String(s));
+
+    // Draw at device resolution while keeping the 160 by 144 game grid. The
+    // CSS scale then maps one game pixel to an exact block, so the pixel font
+    // and menu borders stay sharp instead of being resampled.
+    var canvas = document.getElementById('game');
+    if (canvas && PM.ctx) {
+      var px = Math.max(1, Math.round(s * (window.devicePixelRatio || 1)));
+      var w = 160 * px;
+      var h = 144 * px;
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      PM.ctx.setTransform(px, 0, 0, px, 0, 0);
+      PM.ctx.imageSmoothingEnabled = false;
+    }
   }
 
   function drawLoading() {
@@ -907,7 +1347,10 @@
       PM.world._suspendSave = true;
       PM.state = newState('NOVA', 'novice');
       PM.state.battles = parseInt(q.get('wins') || '0', 10);
-      PM.state.party = [PM.makeMon('zeroling', 8)];
+      PM.state.hotseat = q.get('hotseat') === '1';
+      PM.state.party = [PM.makeMon('zeroling', parseInt(q.get('plv') || '8', 10))];
+      var badgeCount = parseInt(q.get('badges') || '0', 10);
+      for (var badge = 1; badge <= badgeCount; badge++) PM.state.flags['badge' + badge] = true;
       PM.world.enter('route1', 9, 9, 'down');
       scene = 'world';
       PM.battle('wild', { sp: q.get('sp') || 'striggle', lv: parseInt(q.get('lv') || '5', 10) });
@@ -955,10 +1398,66 @@
           PM.challenges.get(q.get('topic') || 'int', q.get('tier') || 'novice', null, null);
         PM.pc.open(ch);
       }, 450);
+    } else if (dbg === 'codex') {
+      PM.world._suspendSave = true;
+      PM.state = newState('NOVA', 'novice');
+      PM.state.party = [PM.makeMon('zeroling', 8)];
+      PM.state.flags.starter = true;
+      PM.world.enter('verdant', 9, 9, 'down');
+      scene = 'world';
+      setTimeout(function () {
+        PM.codex.open().then(function (result) {
+          if (result && result.practise) PM.codex.practise(result.practise);
+          if (result && result.drill) PM.codex.drill(result.drill);
+        });
+      }, 350);
+    } else if (dbg === 'debrief') {
+      PM.world._suspendSave = true;
+      PM.state = newState('NOVA', 'novice');
+      PM.state.party = [PM.makeMon('zeroling', 8)];
+      PM.state.flags.starter = true;
+      PM.state.mastery.int = { rating: 1120, answered: 4, correct: 3, bkt: { pL: 0.45 } };
+      PM.state.answerLog = [
+        { questionId: 'int-n1', topic: 'int', tier: 'novice', kind: 'mc', correct: true, attempts: 1, ms: 900 },
+        { questionId: 'int-n2', topic: 'int', tier: 'novice', kind: 'mc', correct: false, attempts: 2, ms: 2100 },
+        { questionId: 'int-n4', topic: 'int', tier: 'novice', kind: 'fill', correct: false, attempts: 2, ms: 2600 },
+        { questionId: 'int-n5', topic: 'int', tier: 'novice', kind: 'code', correct: true, attempts: 1, ms: 3400 }
+      ];
+      PM.world.enter('verdant', 9, 9, 'down');
+      scene = 'world';
+      setTimeout(function () { PM.debrief('bitford'); }, 450);
+    } else if (dbg === 'versus') {
+      PM.startVersus();
     } else if (dbg === 'ending') {
       PM.world._suspendSave = true;
       endingState = { credits: q.get('credits') !== '0' };
       scene = 'ending';
+    } else if (q.get('room') && q.get('mode') === 'versus') {
+      PM.world._suspendSave = true;
+      PM.state = newState('GUEST', 'apprentice');
+      PM.state.party = [PM.makeMon('intiger', 10)];
+      scene = 'netversus';
+      PM.netbattle.start({
+        code: q.get('room'),
+        host: q.get('host') === '1'
+      });
+    } else if (q.get('room')) {
+      PM.world._suspendSave = true;
+      PM.state = newState('GUEST', 'novice');
+      PM.state.party = [PM.makeMon('zeroling', 8)];
+      scene = 'room';
+      PM.net.start({
+        code: q.get('room'),
+        host: q.get('host') === '1',
+        config: q.get('host') === '1' ? challengeConfig(q) : null
+      });
+    } else if (q.get('challenge')) {
+      startChallenge(challengeConfig(q));
+    }
+    var loader = document.getElementById('boot-loader');
+    if (loader) {
+      loader.classList.add('is-done');
+      setTimeout(function () { loader.hidden = true; }, 260);
     }
     requestAnimationFrame(loop);
   }

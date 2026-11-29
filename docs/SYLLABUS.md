@@ -1,7 +1,19 @@
 # Syllabus
 
-The game teaches Python in one order. The topic order is numbers, decisions, text, lists, dicts, classes. It is fixed in src/challenges.js.
-Every reading below comes from a cited source. The sources were opened and checked this round.
+The game teaches Python in one order. The full track is in
+[CURRICULUM.md](CURRICULUM.md): 6 parts, 18 regions and 54 lessons, from the
+first value to a packaged capstone. This page keeps the short syllabus that the
+first eight gyms follow and the sources for the whole sequence.
+
+The short order is numbers, decisions, text, lists, dicts, classes. It is fixed
+in src/challenges.js. The full track keeps that order inside Part I to Part III
+and adds functions, modules, objects, files, data, concurrency and shipping.
+Every reading below comes from a cited source. The sources were opened and
+checked this round.
+
+Status: Reference. Planned adaptation is owned by
+[ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md); product scope by
+[PRODUCT.md](PRODUCT.md).
 
 ## Sources
 

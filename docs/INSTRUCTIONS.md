@@ -7,6 +7,9 @@ session. The early session has 65 prompts. 51 are only "continue", "do" or
 "go" and are left out. The 14 below are quoted as written, in time order, then
 grouped into instructions.
 
+Status: Historical. These prompts record the original brief. Current product
+scope is in [PRODUCT.md](PRODUCT.md); the plan is in [ROADMAP.md](ROADMAP.md).
+
 ## The prompts, in order
 
 | # | Time (UTC) | Prompt |

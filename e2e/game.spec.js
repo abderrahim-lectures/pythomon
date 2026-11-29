@@ -29,7 +29,7 @@ test('arrow key moves the player to another tile', async ({ page }) => {
   expect(after).not.toEqual(before);
 });
 
-test('all eight gyms are wired to a leader', async ({ page }) => {
+test('all seventeen gyms are wired to a leader', async ({ page }) => {
   await page.goto('/?debug=world&map=verdant&x=9&y=9');
   await page.waitForFunction(() => window.PM && PM.world && PM.world.map);
   const result = await page.evaluate(() => {
@@ -44,13 +44,14 @@ test('all eight gyms are wired to a leader', async ({ page }) => {
     return { unique, missing };
   });
   expect(result.unique).toEqual([
-    'bitford', 'boole', 'brackett', 'dictus',
-    'looper', 'quotia', 'slicer', 'vector'
+    'await', 'bitford', 'boole', 'brackett', 'classia', 'defn', 'dictus',
+    'keeperio', 'locksley', 'looper', 'magic', 'query', 'quotia', 'regxa',
+    'slicer', 'typha', 'vector'
   ]);
   expect(result.missing).toEqual([]);
 });
 
-test('gyms are spread across eight maps in badge order', async ({ page }) => {
+test('gyms are spread across seventeen maps in badge order', async ({ page }) => {
   await page.goto('/?debug=world&map=verdant&x=9&y=9');
   await page.waitForFunction(() => window.PM && PM.world && PM.world.map);
   const result = await page.evaluate(() => {
@@ -60,7 +61,7 @@ test('gyms are spread across eight maps in badge order', async ({ page }) => {
       if (gyms.length) gymMaps[id] = gyms;
     });
     const flat = Object.values(gymMaps).flat();
-    const order = ['bitford', 'boole', 'quotia', 'brackett', 'dictus', 'slicer', 'looper', 'vector'];
+    const order = ['bitford', 'boole', 'quotia', 'brackett', 'dictus', 'slicer', 'looper', 'vector', 'defn', 'classia', 'magic', 'typha', 'keeperio', 'regxa', 'query', 'locksley', 'await'];
     const needs = {};
     order.forEach(id => { needs[id] = PM.data.trainers[id].needs; });
     return {
@@ -70,14 +71,17 @@ test('gyms are spread across eight maps in badge order', async ({ page }) => {
       needs
     };
   });
-  expect(result.uniqueMaps).toBe(8);
+  expect(result.uniqueMaps).toBe(17);
   expect(result.flat.sort()).toEqual([
-    'bitford', 'boole', 'brackett', 'dictus',
-    'looper', 'quotia', 'slicer', 'vector'
+    'await', 'bitford', 'boole', 'brackett', 'classia', 'defn', 'dictus',
+    'keeperio', 'locksley', 'looper', 'magic', 'query', 'quotia', 'regxa',
+    'slicer', 'typha', 'vector'
   ]);
   expect(result.needs).toEqual({
     bitford: 0, boole: 1, quotia: 2, brackett: 3,
-    dictus: 4, slicer: 5, looper: 6, vector: 7
+    dictus: 4, slicer: 5, looper: 6, vector: 7,
+    defn: 8, classia: 9, magic: 10, typha: 11, keeperio: 12,
+    regxa: 13, query: 14, locksley: 15, await: 16
   });
   expect(result.gymMaps).toEqual({
     byteburg: ['bitford'],
@@ -87,7 +91,16 @@ test('gyms are spread across eight maps in badge order', async ({ page }) => {
     keykeep: ['dictus'],
     slicecliff: ['slicer'],
     loophaven: ['looper'],
-    corecity: ['vector']
+    corecity: ['vector'],
+    fen: ['defn'],
+    classcliffs: ['classia'],
+    protocolpeak: ['magic'],
+    typetower: ['typha'],
+    fileforest: ['keeperio'],
+    regexreef: ['regxa'],
+    queryquarry: ['query'],
+    threadtown: ['locksley'],
+    asyncabyss: ['await']
   });
 });
 
@@ -237,7 +250,8 @@ test('a malformed save loads a sane state instead of wedging the title', async (
       v: 1,
       state: {
         name: 5, tier: 'nope', party: 'nope', map: 'no-such-map',
-        x: 1e9, y: -3, dir: 'sideways', potions: 'x', flags: 3
+        x: 1e9, y: -3, dir: 'sideways', potions: 'x', flags: 3,
+        gym: { leader: 'rex1' }
       }
     }));
   });
@@ -255,6 +269,7 @@ test('a malformed save loads a sane state instead of wedging the title', async (
     tier: PM.state.tier,
     party: Array.isArray(PM.state.party),
     potions: PM.state.potions,
+    gym: PM.world.gym,
     solid: !!PM.art.solid[PM.data.MAPS[PM.world.mapId].tiles[PM.world.y][PM.world.x]]
   }));
   expect(state.map).toBe('home');
@@ -262,6 +277,7 @@ test('a malformed save loads a sane state instead of wedging the title', async (
   expect(state.tier).toBe('novice');
   expect(state.party).toBe(true);
   expect(state.potions).toBe(0);
+  expect(state.gym).toBe(null);
   expect(state.solid).toBe(false);
   expect(errors).toEqual([]);
 });

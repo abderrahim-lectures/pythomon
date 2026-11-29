@@ -10,6 +10,7 @@ beforeAll(async () => {
   });
   await import('../src/art.js');
   await import('../src/data.js');
+  await import('../src/regions.js');
 });
 
 const MAPS = () => PM.data.MAPS;
@@ -66,7 +67,7 @@ describe('map data', () => {
         if (w.needs === undefined) continue;
         expect(Number.isInteger(w.needs), `${id} (${w.x},${w.y}) needs`).toBe(true);
         expect(w.needs).toBeGreaterThanOrEqual(0);
-        expect(w.needs).toBeLessThanOrEqual(8);
+        expect(w.needs).toBeLessThanOrEqual(17);
         expect(w.to, `${id} gate without a destination`).toBeTruthy();
       }
     }
@@ -109,7 +110,9 @@ describe('map data', () => {
         expect(PM.data.SPECIES[m.sp], `${key} ${m.sp}`).toBeTruthy();
         expect(m.lv).toBeGreaterThan(0);
       }
-      expect(['int', 'bool', 'str', 'list', 'dict', 'class']).toContain(tr.topic);
+      expect(['basics', 'int', 'bool', 'control', 'str', 'list', 'dict',
+        'func', 'module', 'class', 'oop', 'typing', 'file', 'data', 'error',
+        'iter', 'concurrency']).toContain(tr.topic);
       expect(Array.isArray(tr.intro) && tr.intro.length).toBeTruthy();
       expect(Array.isArray(tr.win) && tr.win.length).toBeTruthy();
     }

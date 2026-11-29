@@ -3,6 +3,10 @@
 This audit checks the game against the 19 instructions in INSTRUCTIONS.md.
 The numbering follows that file.
 
+Status: Historical. This audit describes the build at the time of writing.
+Current gaps and plans are owned by [COURSE_CONTEXT.md](COURSE_CONTEXT.md) and
+[ROADMAP.md](ROADMAP.md). The index is [README.md](README.md).
+
 Verdicts. PASS means the game meets the instruction. PARTIAL means part of the
 work is open. FIXED means this round repaired the failure. RESOLVED means the
 owner decided the question. A PASS or PARTIAL can carry the note subjective,
@@ -108,25 +112,15 @@ integer scale capped at 2, with the feet on the platform. People draw at native
 
 ## Test evidence
 
-The repository ships 25 unit checks (`npm test`) and 18 browser checks
+The repository ships 27 unit checks (`npm test`) and 18 browser checks
 (`npm run test:e2e`, see docs/REPRODUCTION.md), and both pass. The unit checks
 cover challenge selection, the whole question bank against CPython, the AI
-challenger, the dialogue box and the map data (tile grids, warps, doors, gates,
-trainers). The browser checks cover boot, movement, the eight gyms one per map,
-the badge gates, that every warp lands walkable and every outdoor map is one
-piece, the house creature's gift, corrupt saves, the route back to the Source,
-a gift reaching the save, shuffled multiple choice, and the canvas layout on a
-desktop and on a 320px phone.
-
-The development Playwright harness ran 28 checks. All passed. The checks cover boot, the 60
-people frames, both multiple choice outcomes, and the answer note. They cover three fills,
-canvas typing, caret placement and a Pyodide code question. They also cover
-movement, the PYTHON door and its reward, touch input, and a battle question
-that runs in the game. The battle check cancels with ESC and confirms that HP,
-capsules and the battle stay unchanged. A sweep tries every fill and multiple
-choice question in the bank. A second sweep checks that every prompt and
-explanation fits its panel. A separate file check found no missing people
-images.
+challenger, the dialogue box, trainer dialogue and the map data (tile grids,
+warps, doors, gates, trainers). The browser checks cover boot, movement, the
+eight gyms one per map, the badge gates, that every warp lands walkable and
+every outdoor map is one piece, the house creature's gift, corrupt saves, the
+route back to the Source, a gift reaching the save, shuffled multiple choice,
+and the canvas layout on a desktop and on a 320px phone.
 
 The sprite sheet is at `tests/sprites.html` under `npm run dev`.
 

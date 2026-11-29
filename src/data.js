@@ -245,7 +245,7 @@
       after: ['SLICER: Start and stop. Never the last index. LOOPHAVEN is north.']
     },
     looper: {
-      name: 'LOOPER', sprite: 'list', topic: 'list', leader: true, needs: 6,
+      name: 'LOOPER', sprite: 'list', topic: 'func', leader: true, needs: 6,
       team: [{ sp: 'listrix', lv: 29 }, { sp: 'megalist', lv: 31 }],
       intro: ['LOOPER: One step, then the next, then the next.',
               'LOOPER: Break the loop and you break me.'],
@@ -880,6 +880,7 @@
       { type: 'npc', id: 'ada_core', sprite: 'prof', x: 11, y: 4, dir: 'left', talk: 'ada' },
       { type: 'npc', id: 'rex4', sprite: 'rival', x: 10, y: 10, dir: 'down', sight: 4, hideFlag: 'beat_rex4', talk: 'rex_core' },
       { type: 'npc', id: 'core_kid', sprite: 'kid', x: 13, y: 12, dir: 'left', talk: 'core_kid' },
+      { type: 'npc', id: 'under_gate', sprite: 'grunt', x: 6, y: 12, dir: 'up', talk: 'underlayer_gate' },
       { type: 'sign', x: 3, y: 12, text: ['CORE CITY', 'The last gate.', 'TRACEBACK TOWER: north.'] }
     ],
     encounters: [
@@ -1089,9 +1090,9 @@
   };
 
   S.loop_harbor = async function () {
-    await PM.say(['KID: The harbor loops around the bay.',
-                  'KID: A for loop visits every item once.',
-                  'KID: Always know where the loop stops.']);
+    await PM.say(['KID: The harbor cranes are functions.',
+                  'KID: Each one takes a load and returns it lifted.',
+                  'KID: A missing return drops the cargo into the sea.']);
   };
 
   S.core_kid = async function () {
@@ -1128,7 +1129,7 @@
       return;
     }
     var got = 0;
-    for (var i = 1; i <= 8; i++) { if (PM.flag('badge' + i)) got++; }
+    for (var i = 1; i <= 17; i++) { if (PM.flag('badge' + i)) got++; }
     if (got === 0) {
       await PM.say(['ADA: Bitford is the first gym. He uses INT.',
                     'ADA: INT beats BOOL, but STR beats INT.',
@@ -1147,21 +1148,30 @@
                     'ADA: Team Traceback is taking Source Shards along the road.']);
       return;
     }
-    if (got >= 3 && got < 8) {
+    if (got >= 3 && got < 17) {
       var next = [
         'STACKTON is north. BRACKETT tests LIST.',
         'KEYKEEP is north. DICTUS tests DICT.',
         'SLICECLIFF is north. SLICER tests slicing.',
-        'LOOPHAVEN is north. LOOPER tests loops.',
-        'CORE CITY is north. VECTOR tests INT. Then the tower.'
-      ][got - 3];
-      await PM.say(['ADA: ' + got + ' badges. ' + (8 - got) + ' more are waiting.',
+        'LOOPHAVEN is north. LOOPER tests functions.',
+        'CORE CITY is north. VECTOR tests INT. Then the tower.',
+        'The crack under CORE CITY opens FUNCTION FEN. DEFN tests functions.',
+        'CLASS CLIFFS is next. CLASSIA tests classes.',
+        'PROTOCOL PEAK is next. MAGIC tests inheritance and composition.',
+        'TYPE TOWER is next. TYPHA tests type hints.',
+        'FILE FOREST is next. KEEPER IO tests files and paths.',
+        'REGEX REEF is next. REGEXA tests patterns and formats.',
+        'QUERY QUARRY is next. QUERY tests SQL, HTTP and tests.',
+        'THREAD TOWN is next. LOCKSLEY tests generators and threads.',
+        'ASYNC ABYSS is next. AWAIT tests asyncio and packaging.'
+      ][Math.min(got - 3, 13)];
+      await PM.say(['ADA: ' + got + ' badges. ' + (17 - got) + ' more are waiting.',
                     'ADA: ' + next,
-                    'ADA: Team Traceback is stealing Source Shards.']);
+                    'ADA: The tower is behind you. The loop goes deeper.']);
       return;
     }
-    await PM.say(['ADA: Eight badges. The tower gate is open.',
-                  'ADA: Null is at the top. Do not let him reach the Source.',
+    await PM.say(['ADA: Seventeen badges. Every road is open.',
+                  'ADA: The Source is below. Take your time.',
                   'ADA: And remember: a loop with no exit is not a program.']);
   };
 
@@ -1232,7 +1242,7 @@
       return;
     }
     var got = 0;
-    for (var i = 1; i <= 8; i++) { if (PM.flag('badge' + i)) got++; }
+    for (var i = 1; i <= 17; i++) { if (PM.flag('badge' + i)) got++; }
     if (got >= 3) {
       await PM.say(['GRUNT: Three badges. The gate is open.',
                     'GRUNT: Null will deal with you himself.']);
@@ -1245,8 +1255,7 @@
     if (r === 'win') {
       PM.setFlag('beat_grunt2');
       if (PM.world.removeNpc) PM.world.removeNpc('grunt2');
-      await PM.say(['GRUNT: Fine. The gate still needs three badges.',
-                    'GRUNT: That is not my problem any more.']);
+      await PM.say(['GRUNT: That is not my problem any more.']);
     }
   };
 
@@ -1255,15 +1264,12 @@
       await PM.say(['REX: Boole is inside. Go on.']);
       return;
     }
-    await PM.say(['REX: You again. I found a shortcut.',
-                  'REX: Boole says my logic is sloppy. Let us test yours.']);
     var r = await PM.battle('trainer', 'rex2');
     if (r === 'win') {
       PM.setFlag('beat_rex2');
       if (PM.world.removeNpc) PM.world.removeNpc('rex2');
       PM.give('potion', 2);
-      await PM.say(['REX: Fine. You read the branch better than I did.',
-                    'REX: Take these potions. I have more.']);
+      await PM.say(['REX: Take these potions. I have more.']);
     } else {
       await PM.say(['REX: True or false. Today that was false.']);
     }
@@ -1274,15 +1280,12 @@
       await PM.say(['REX: Brackett is inside. I am still taking notes.']);
       return;
     }
-    await PM.say(['REX: I have been waiting in this city.',
-                  'REX: Quotia says my team has no order. Show me yours.']);
     var r = await PM.battle('trainer', 'rex3');
     if (r === 'win') {
       PM.setFlag('beat_rex3');
       if (PM.world.removeNpc) PM.world.removeNpc('rex3');
       PM.give('capsule', 3);
-      await PM.say(['REX: You keep winning. I keep taking notes.',
-                    'REX: Take these capsules. I am not being nice.']);
+      await PM.say(['REX: Take these capsules. I am not being nice.']);
     } else {
       await PM.say(['REX: Order wins. I told you.']);
     }
@@ -1293,15 +1296,12 @@
       await PM.say(['REX: The tower gate is open. Go and finish this.']);
       return;
     }
-    await PM.say(['REX: This is the last gate before the tower.',
-                  'REX: I want one clean battle. No shortcuts.']);
     var r = await PM.battle('trainer', 'rex4');
     if (r === 'win') {
       PM.setFlag('beat_rex4');
       if (PM.world.removeNpc) PM.world.removeNpc('rex4');
       PM.healParty();
-      await PM.say(['REX: Good. You are ready for Null.',
-                    'REX: I healed your team. I will hold the gate.']);
+      await PM.say(['REX: I healed your team. I will hold the gate.']);
     } else {
       await PM.say(['REX: Not yet. Train, then come back.']);
     }
@@ -1312,14 +1312,11 @@
       await PM.say(['GRUNT: The Stack Shard is gone. Null has it.']);
       return;
     }
-    await PM.say(['GRUNT: The Stack Shard belongs to Team Traceback.',
-                  'GRUNT: Brackett is too slow to stop us.']);
     var r = await PM.battle('trainer', 'grunt3');
     if (r === 'win') {
       PM.setFlag('beat_grunt3');
       if (PM.world.removeNpc) PM.world.removeNpc('grunt3');
-      await PM.say(['GRUNT: You are making a list of enemies.',
-                    'GRUNT: Null is collecting every shard in CORE CITY.']);
+      await PM.say(['GRUNT: Null is collecting every shard in CORE CITY.']);
     }
   };
 
@@ -1328,14 +1325,11 @@
       await PM.say(['GRUNT: The archive is yours. For now.']);
       return;
     }
-    await PM.say(['GRUNT: This archive is under new management.',
-                  'GRUNT: Every key belongs to Null now.']);
     var r = await PM.battle('trainer', 'grunt4');
     if (r === 'win') {
       PM.setFlag('beat_grunt4');
       if (PM.world.removeNpc) PM.world.removeNpc('grunt4');
-      await PM.say(['GRUNT: The archive is yours. For now.',
-                    'GRUNT: The last shard is at the cliffs.']);
+      await PM.say(['GRUNT: The last shard is at the cliffs.']);
     }
   };
 
@@ -1344,14 +1338,11 @@
       await PM.say(['GRUNT: CORE CITY is open. He is waiting.']);
       return;
     }
-    await PM.say(['GRUNT: The harbor shard is ours.',
-                  'GRUNT: You are too late to close this loop.']);
     var r = await PM.battle('trainer', 'grunt5');
     if (r === 'win') {
       PM.setFlag('beat_grunt5');
       if (PM.world.removeNpc) PM.world.removeNpc('grunt5');
-      await PM.say(['GRUNT: Then go north. Null will delete you with the rest.',
-                    'GRUNT: CORE CITY is open. He is waiting.']);
+      await PM.say(['GRUNT: CORE CITY is open. He is waiting.']);
     }
   };
 
@@ -1372,6 +1363,7 @@
                   'NULL: Better to delete it all and begin again.']);
     var r = await PM.battle('trainer', 'null');
     if (r === 'win') {
+      if (PM.debrief) await PM.debrief('null');
       PM.setFlag('beat_null');
       await PM.say(['NULL: Then close it yourself. See what a clean world costs.']);
       await PM.fadeOut();
@@ -1380,6 +1372,17 @@
     } else {
       await PM.say(['NULL: As I said. Errors everywhere.']);
     }
+  };
+
+  D.GYM_OBJECTIVES = {
+    bitford: { topic: 'int', goal: 'Predict arithmetic, //, %, and **.', example: 'print(3 + 4 * 2)' },
+    boole: { topic: 'bool', goal: 'Read comparisons and truthiness.', example: 'print(5 > 3)' },
+    quotia: { topic: 'str', goal: 'Use string indexing, len, and methods.', example: 'print(len("abc"))' },
+    brackett: { topic: 'list', goal: 'Index lists, append, and test membership.', example: 'print([1, 2, 3][-1])' },
+    dictus: { topic: 'dict', goal: 'Read keys, values, and missing keys.', example: 'print({"a": 1}["a"])' },
+    slicer: { topic: 'str', goal: 'Predict slices and their stop index.', example: 'print("python"[1:4])' },
+    looper: { topic: 'func', goal: 'Write a function, pass arguments, and return a value.', example: 'def double(n): return n * 2' },
+    vector: { topic: 'int', goal: 'Handle mixed integer edge cases.', example: 'print(17 % 5)' }
   };
 
   var BADGE = {
@@ -1397,7 +1400,7 @@
     var gym = PM.world.gym || { leader: 'bitford' };
     var id = gym.leader;
     var tr = PM.data.trainers[id];
-    var bd = BADGE[id];
+    var bd = (PM.data.BADGES && PM.data.BADGES[id]) || BADGE[id];
     if (!tr || !bd) {
       await PM.say(['The gym leader is not here right now.']);
       return;
@@ -1408,7 +1411,7 @@
       return;
     }
     var got = 0;
-    for (var i = 1; i <= 8; i++) { if (PM.flag('badge' + i)) got++; }
+    for (var i = 1; i <= 17; i++) { if (PM.flag('badge' + i)) got++; }
     if (tr.needs && got < tr.needs) {
       await PM.say([tr.name + ': Not yet. Earn ' + tr.needs + ' badges first.',
                     tr.name + ': Then come back and we will talk.']);
@@ -1418,6 +1421,7 @@
     // as well made the player dismiss the same speech twice.
     var r = await PM.battle('trainer', id);
     if (r === 'win') {
+      if (PM.debrief) await PM.debrief(id);
       PM.setFlag(bd.flag);
       PM.give('capsule', 3);
       PM.give('potion', 2);
@@ -1445,12 +1449,36 @@
               'TRAINER: and needs both sides true. or needs one.'],
       slicer: ['TRAINER: A slice picks a range.',
                'TRAINER: s[1:3] stops before index three.'],
-      looper: ['TRAINER: A for loop visits each item once.',
-               'TRAINER: range(3) gives 0, 1, 2.'],
+      looper: ['TRAINER: A function is a loop you can name and reuse.',
+               'TRAINER: def lift(x): return x * 2 sends a value back.'],
       vector: ['TRAINER: A vector is a list of numbers.',
-               'TRAINER: zip pairs two lists item by item.']
+               'TRAINER: zip pairs two lists item by item.'],
+      defn: ['TRAINER: A function is a promise you can reuse.',
+             'TRAINER: def double(n): return n * 2 sends a value back.'],
+      classia: ['TRAINER: A class is a blueprint. An object is one instance.',
+                'TRAINER: self.hp belongs to the object, not the class.'],
+      magic: ['TRAINER: Inheritance is is-a. Composition is has-a.',
+              'TRAINER: Override one method, not the whole parent.'],
+      typha: ['TRAINER: A type hint is a promise for the reader.',
+              'TRAINER: list[int] says every item is an int.'],
+      keeperio: ['TRAINER: with closes the file even when the block raises.',
+                 'TRAINER: Path("data") / "save.json" joins a path.'],
+      regxa: ['TRAINER: A raw string keeps every backslash intact.',
+              'TRAINER: re.findall returns each match in order.'],
+      query: ['TRAINER: A ? parameter keeps a value out of the SQL text.',
+              'TRAINER: Always set a timeout on an HTTP request.'],
+      locksley: ['TRAINER: A generator pauses at yield and keeps its state.',
+                 'TRAINER: A lock lets one thread enter the block at a time.'],
+      await: ['TRAINER: async def returns a coroutine. await pauses it.',
+              'TRAINER: asyncio.gather runs many coroutines on one thread.']
     };
-    await PM.say(tips[gym.leader] || tips.bitford);
+    var lines = [];
+    var obj = PM.data.GYM_OBJECTIVES && PM.data.GYM_OBJECTIVES[gym.leader];
+    if (obj) {
+      lines.push('GYM GOAL: ' + obj.topic.toUpperCase() + '.', obj.goal, 'Example: ' + obj.example);
+    }
+    lines = lines.concat(tips[gym.leader] || tips.bitford);
+    await PM.say(lines);
   };
 
   S.heal = async function () {

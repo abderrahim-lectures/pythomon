@@ -53,18 +53,78 @@ VITE_BASE=/pythomon/ npm run build
 
 ## The AI challenger
 
-Battles can use an AI that writes Python answers, or the built-in static
-bank of answers.
+Battles can use an AI that writes Python questions, or the built-in static
+bank. The static bank works everywhere, including GitHub Pages.
 
-- The static bank works everywhere, including GitHub Pages.
-- The live AI calls `https://opencode.ai/inference/openai/v1/`
-  directly from the browser. That endpoint blocks cross-origin calls,
-  so the live AI only works behind a local dev proxy or your own
-  CORS proxy.
+The challenger speaks the OpenAI chat-completions protocol. The default
+profile is OpenRouter at `https://openrouter.ai/api/v1` with the model
+`particle-ai/particle-1:free`; the endpoint, key and model are editable in
+AI SETTINGS, and any compatible provider works. Players supply their own key;
+it is stored in browser localStorage and never committed to the repository or
+written to the game save. No key is bundled with the app, and no build reads
+one from `.env`; the game is keyless until a player enters a key. The static
+bank answers whenever a request fails.
 
-The dev server already proxies `/api/opencode` to that endpoint, so the
-live AI works with `npm run dev`. On GitHub Pages the game falls back
-to the static bank.
+See [docs/AI.md](docs/AI.md) for the configuration and fallback table,
+[docs/PROMPTS.md](docs/PROMPTS.md) for every prompt sent, and
+[docs/GITHUB_HOSTING.md](docs/GITHUB_HOSTING.md) for deployment.
+
+## Adaptive practice, mastery and debriefing
+
+The game records one event per answered question and keeps an Elo estimate and
+a BKT probability per topic. Question selection prefers the 70 to 85 percent
+success band. The pause menu has MASTERY for a per-topic view (START toggles
+Elo and BKT), TEACHER for a run summary, and EXPORT for a JSON progress file.
+Each gym shows its goal, and each gym and the final boss end with a debrief
+screen that stores a free-text next step. See
+[docs/ADAPTIVE_LEARNING.md](docs/ADAPTIVE_LEARNING.md).
+
+## Seeded challenge links
+
+A challenge link fixes the topic, tier, kind, question count and seed, so two
+players can play the same questions offline and compare the result code:
+
+```
+?challenge=1&topic=int&tier=novice&kind=mc&n=5&seed=42
+```
+
+Add `&players=2` for a hotseat duel: player 1 and player 2 alternate questions
+and the result screen compares their scores. A live room uses Trystero:
+
+```
+?room=ABC123&host=1&topic=int&tier=novice&kind=mc&n=4&seed=42
+?room=ABC123
+```
+
+The host opens the first link, the peer opens the second, and both play the same
+seeded set and exchange scores. Public signalling can fail; the async link is
+the fallback. For a networked versus battle, add `&mode=versus` to both links;
+the host owns the battle state and each side sends its action. The title menu
+also has `2P CO-OP` (shared party, alternating questions) and `2P VERSUS`
+(fixed parties on one device). The challenge and versus modes do not touch the
+normal save. See [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
+
+## Documentation
+
+New players should start with [docs/PLAYER_GUIDE.md](docs/PLAYER_GUIDE.md).
+The full documentation set is indexed in [docs/README.md](docs/README.md):
+product definition, architecture, course context, AI and adaptive learning,
+refactoring, multiplayer, GitHub hosting, testing and security. The most recent
+application audit is [docs/APP_AUDIT.md](docs/APP_AUDIT.md). The full
+Python track is [docs/CURRICULUM.md](docs/CURRICULUM.md), and the long story is
+[docs/STORY.md](docs/STORY.md). A combined
+book is available as [docs/PYTHOMON_DOCS.pdf](docs/PYTHOMON_DOCS.pdf), with its
+LaTeX source in [docs/PYTHOMON_DOCS.tex](docs/PYTHOMON_DOCS.tex). Classroom
+use is covered in [docs/TEACHER_LOG.md](docs/TEACHER_LOG.md), and the study
+design in [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## Course context
+
+Pythomon is the project used in the Master's course *Game-Based Pedagogy and
+Serious Games* (Faculty of Education Sciences, Mohammed V University of Rabat,
+2026/2027). The positioning note classifies the game with the course's
+multicriteria grid and lists the pedagogical changes still to make:
+[docs/COURSE_CONTEXT.md](docs/COURSE_CONTEXT.md).
 
 ## Credits and licenses
 
@@ -72,6 +132,9 @@ The source code is MIT licensed. See `LICENSE`.
 
 The game art is Pokémon fan art, used under non-commercial terms. See
 `NOTICE.md` before reusing any sprite.
+
+Supported by Open Math Model. The credit, the logo terms and the
+permission path are recorded in [docs/SPONSORS.md](docs/SPONSORS.md).
 
 ## Non-commercial use
 

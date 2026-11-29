@@ -10,7 +10,7 @@ describe('AI question bank', () => {
     const q = await PM.ai.get({ topic: 'int', tier: 'novice', kind: 'mc', used: [], codes: [] });
     expect(q).not.toBeNull();
     expect(q.kind).toBe('mc');
-    expect(q.source).toBe('ai');
+    expect(q.source).toBe('bank');
   });
 
   it('skips seen ids and seen code bodies', async () => {
@@ -24,6 +24,38 @@ describe('AI question bank', () => {
   it('reports the bank size even when live generation is off', () => {
     const status = PM.ai.status();
     expect(status.bank).toBeGreaterThan(0);
+  });
+
+  it('tests a key with a tiny request and does not save the configuration', async () => {
+    const calls = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = async (url, opts) => {
+      calls.push({ url, opts });
+      return { ok: true, status: 200, text: async () => '{"choices":[]}' };
+    };
+    try {
+      const result = await PM.ai.test({
+        endpoint: 'https://api.example.com/v1',
+        key: 'sk-test-key',
+        model: 'test-model'
+      });
+      expect(result.ok).toBe(true);
+      expect(result.status).toBe(200);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe('https://api.example.com/v1/chat/completions');
+      expect(calls[0].opts.headers.Authorization).toBe('Bearer sk-test-key');
+      expect(JSON.parse(calls[0].opts.body).model).toBe('test-model');
+      expect(PM.ai.current().endpoint).not.toBe('https://api.example.com/v1');
+      expect(PM.ai.current().model).not.toBe('test-model');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('refuses to test a non-local endpoint with no key', async () => {
+    const result = await PM.ai.test({ endpoint: 'https://api.example.com/v1', key: '' });
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/No key/);
   });
 });
   it('accepts a prefetched batch that names no kind, and still filters topic', async () => {
