@@ -8,16 +8,16 @@
   var C = PM.challenges = {};
 
   function mc(id, topic, tier, prompt, code, options, answer, explain) {
-    return { id: id, topic: topic, tier: tier, kind: 'mc', prompt: prompt, code: code,
-             options: options, answer: answer, explain: explain };
+    return PM.questionStory.bind({ id: id, topic: topic, tier: tier, kind: 'mc', prompt: prompt, code: code,
+             options: options, answer: answer, explain: explain });
   }
   function fill(id, topic, tier, prompt, code, accept, explain) {
-    return { id: id, topic: topic, tier: tier, kind: 'fill', prompt: prompt, code: code,
-             accept: accept.map(function (a) { return String(a); }), explain: explain };
+    return PM.questionStory.bind({ id: id, topic: topic, tier: tier, kind: 'fill', prompt: prompt, code: code,
+             accept: accept.map(function (a) { return String(a); }), explain: explain });
   }
   function code(id, topic, tier, prompt, starter, tests, explain, fn, mode) {
-    return { id: id, topic: topic, tier: tier, kind: 'code', prompt: prompt, starter: starter,
-             tests: tests, explain: explain, fn: fn || null, mode: mode || 'expr' };
+    return PM.questionStory.bind({ id: id, topic: topic, tier: tier, kind: 'code', prompt: prompt, starter: starter,
+             tests: tests, explain: explain, fn: fn || null, mode: mode || 'expr' });
   }
 
   /* ================= NOVICE ================= */
@@ -346,7 +346,7 @@
         if (!altList.length) altList = altPool;
         var altFresh = altList.filter(function (c) { return !used || used.indexOf(c.id) < 0; });
         if (altFresh.length) {
-          return choose ? (choose(altFresh) || PM.pick(altFresh)) : PM.pick(altFresh);
+          return choose ? (choose(altFresh, alt) || PM.pick(altFresh)) : PM.pick(altFresh);
         }
       }
     }
@@ -356,9 +356,9 @@
         var at = used.indexOf(c.id);
         if (at >= 0 && at < oldestAt) { oldest = c; oldestAt = at; }
       });
-      if (oldest) return choose ? (choose([oldest]) || oldest) : oldest;
+      if (oldest) return choose ? (choose([oldest], t) || oldest) : oldest;
     }
     if (!fresh.length) fresh = list;
-    return choose ? (choose(fresh) || PM.pick(fresh)) : PM.pick(fresh);
+    return choose ? (choose(fresh, t) || PM.pick(fresh)) : PM.pick(fresh);
   };
 })();

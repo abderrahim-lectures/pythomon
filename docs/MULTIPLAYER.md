@@ -2,11 +2,11 @@
 
 Status: Current, Planned. A hotseat quiz duel, full versus hotseat, async challenge links, a Trystero challenge room and an experimental networked versus battle are current. Stronger-refereed browser-only P2P is planned. The project targets GitHub Pages only; server-based rooms are out of scope.
 
-Pythomon is single-player today. This document describes multiplayer options
-that fit its static GitHub Pages deployment, the deterministic randomness they
-need, and an order in which to build them. Every multiplayer behaviour below
-is planned. [ARCHITECTURE.md](ARCHITECTURE.md) describes the current game;
-[TESTING.md](TESTING.md) describes the tests these features will need.
+Pythomon supports local two-player modes, asynchronous challenges and
+experimental browser-only rooms. This document records the implemented modes,
+their trust boundaries and the remaining referee work. Planned items are
+labelled. [ARCHITECTURE.md](ARCHITECTURE.md) describes the current game;
+[TESTING.md](TESTING.md) owns the verification receipts.
 
 ## The static-hosting constraint (Decision)
 
@@ -76,7 +76,7 @@ its browser, grades it locally, and sends the action to the host; the host
 applies damage, switching, forfeit and the turn toggle. The model is
 host-refereed for state, with trusted peer grading; it is cooperative and not
 cheat-proof. The automated test is opt-in with `NETBATTLE_TEST=1`. Stronger
-refereeing, masked questions and a server-side Python runner are planned.
+refereeing, masked questions and host-side browser Python execution are planned.
 
 WebRTC crosses many home networks through STUN, but symmetric NAT, school
 firewalls and some VPNs need a TURN relay. That relay is a server, with
@@ -120,7 +120,7 @@ question queue and grading result. A first protocol would use these messages:
 
 The host rejects an answer for the wrong turn, wrong player or stale sequence
 number, and ignores duplicates. For a code question it runs the submission
-through `PM.py.run` and sends the result. Clients never apply damage or choose
+through `PM.py.runUntrusted` and sends the result. Clients never apply damage or choose
 the next question locally. A per-question deadline would let the host pass a
 stalled turn; the exact limit is open.
 

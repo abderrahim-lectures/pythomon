@@ -45,6 +45,10 @@ test('co-op hotseat labels the active player and alternates turns', async ({ pag
   await page.waitForFunction(() => PM.pc.inspect() && PM.pc.inspect().phase === 'feedback');
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !PM.pc.active);
+  const turns = await page.evaluate(() => PM.research.snapshot().events.filter(
+    (event) => event.context.category === 'collaboration' && event.verb.id === 'turn-completed'));
+  expect(turns).toHaveLength(1);
+  expect(turns[0].result.extensions.mode).toBe('co-op-hotseat');
 
   // Fight again; the next question is player 2's.
   await advanceToMenu(page);

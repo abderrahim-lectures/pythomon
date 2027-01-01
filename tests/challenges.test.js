@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 
 beforeAll(async () => {
   vi.stubGlobal('PM', { pick: (items) => items[0] });
+  await import('../src/curriculum.js');
+  await import('../src/story-data.js');
+  await import('../src/question-story.js');
   await import('../src/challenges.js');
   await import('../src/practice-extra.js');
 });

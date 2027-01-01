@@ -43,7 +43,34 @@ import bankData from './ai-bank.json';
   }
 
   function enabledFor(endpoint, key) {
-    return !!endpoint && (!!key || isLocalEndpoint(endpoint));
+    return !!endpoint && secureAdaptationEndpoint(endpoint) && (!!key || isLocalEndpoint(endpoint));
+  }
+
+  function providerFetch(url, options) {
+    return fetch(url, Object.assign({}, options, {
+      cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error'
+    }));
+  }
+
+  function normalizeModels(value, primary) {
+    var out = [];
+    function add(model) {
+      var id = String(model == null ? '' : model).trim().slice(0, 120);
+      if (id && out.indexOf(id) < 0) out.push(id);
+    }
+    add(primary);
+    if (Array.isArray(value)) value.forEach(add);
+    return out.slice(0, 3);
+  }
+
+  function secureAdaptationEndpoint(endpoint) {
+    try {
+      var url = new URL(endpoint);
+      if (url.username || url.password) return false;
+      return url.protocol === 'https:' || isLocalEndpoint(endpoint);
+    } catch (error) {
+      return false;
+    }
   }
 
   var stored = readStored();
@@ -54,14 +81,18 @@ import bankData from './ai-bank.json';
   var MODEL = stored
     ? (textOr(stored.model, '').trim() || DEFAULT_MODEL)
     : (textOr(ENV.VITE_AI_MODEL, '').trim() || DEFAULT_MODEL);
+  var MODELS = normalizeModels(stored && stored.models, MODEL);
+  var AI_CONFIRMED = !API_KEY;
   var TOPICS = ['basics', 'int', 'bool', 'control', 'list', 'dict', 'str', 'func', 'module', 'class', 'oop', 'typing', 'file', 'data', 'error', 'iter', 'concurrency'];
   var TIERS = ['novice', 'apprentice', 'adept'];
 
-  A.enabled = enabledFor(ENDPOINT, API_KEY);
+  A.enabled = AI_CONFIRMED && enabledFor(ENDPOINT, API_KEY);
   A.endpoint = ENDPOINT;
   A.model = MODEL;
   A.DEFAULT_MODEL = DEFAULT_MODEL;
   A.DEFAULT_ENDPOINT = DEFAULT_ENDPOINT;
+  A.TOPICS = TOPICS.slice();
+  A.TIERS = TIERS.slice();
   A.lastError = '';
   A._cache = [];
   A._batch = null;
@@ -79,7 +110,13 @@ import bankData from './ai-bank.json';
   }
 
   A.current = function () {
-    return { endpoint: ENDPOINT, model: MODEL, hasKey: !!API_KEY };
+    return { endpoint: ENDPOINT, model: MODEL, models: MODELS.slice(), hasKey: !!API_KEY };
+  };
+
+  A.confirmKey = function () {
+    AI_CONFIRMED = true;
+    A.enabled = AI_CONFIRMED && enabledFor(ENDPOINT, API_KEY);
+    return A.status();
   };
 
   A.configure = function (cfg) {
@@ -89,10 +126,12 @@ import bankData from './ai-bank.json';
       API_KEY = String(cfg.key == null ? '' : cfg.key);
     }
     MODEL = String(cfg.model == null ? '' : cfg.model).trim() || DEFAULT_MODEL;
-    A.enabled = enabledFor(ENDPOINT, API_KEY);
+    MODELS = normalizeModels(Object.prototype.hasOwnProperty.call(cfg, 'models') ? cfg.models : MODELS, MODEL);
+    AI_CONFIRMED = true;
+    A.enabled = AI_CONFIRMED && enabledFor(ENDPOINT, API_KEY);
     A.endpoint = ENDPOINT;
     A.model = MODEL;
-    writeStored({ endpoint: ENDPOINT, key: API_KEY, model: MODEL });
+    writeStored({ endpoint: ENDPOINT, key: API_KEY, model: MODEL, models: MODELS.slice() });
     resetLive();
     return A.current();
   };
@@ -104,7 +143,9 @@ import bankData from './ai-bank.json';
     ENDPOINT = normalizeEndpoint(ENV.VITE_AI_ENDPOINT || DEFAULT_ENDPOINT);
     API_KEY = '';
     MODEL = textOr(ENV.VITE_AI_MODEL, '').trim() || DEFAULT_MODEL;
-    A.enabled = enabledFor(ENDPOINT, API_KEY);
+    MODELS = normalizeModels(null, MODEL);
+    AI_CONFIRMED = true;
+    A.enabled = AI_CONFIRMED && enabledFor(ENDPOINT, API_KEY);
     A.endpoint = ENDPOINT;
     A.model = MODEL;
     resetLive();
@@ -130,6 +171,12 @@ import bankData from './ai-bank.json';
     var key = Object.prototype.hasOwnProperty.call(cfg, 'key') ? String(cfg.key == null ? '' : cfg.key) : API_KEY;
     var model = String(cfg.model == null ? '' : cfg.model).trim() || DEFAULT_MODEL;
     if (!endpoint) return Promise.resolve({ ok: false, error: 'No endpoint.', ms: 0 });
+    if (key && !AI_CONFIRMED) {
+      return Promise.resolve({ ok: false, error: 'Confirm the API-key warning first.', ms: 0 });
+    }
+    if (!secureAdaptationEndpoint(endpoint)) {
+      return Promise.resolve({ ok: false, error: 'Use HTTPS or a local endpoint.', ms: 0 });
+    }
     if (!enabledFor(endpoint, key)) {
       return Promise.resolve({ ok: false, error: 'No key for this endpoint.', ms: 0 });
     }
@@ -139,7 +186,7 @@ import bankData from './ai-bank.json';
     var timer = setTimeout(function () { controller.abort(); }, 20000);
     var headers = { 'Content-Type': 'application/json' };
     if (key) headers.Authorization = 'Bearer ' + key;
-    return fetch(url, {
+    return providerFetch(url, {
       method: 'POST',
       headers: headers,
       signal: controller.signal,
@@ -257,6 +304,7 @@ import bankData from './ai-bank.json';
     }
 
     if (!q.id || q.id.length < 4) q.id = 'ai-' + hash(prompt + code + kind);
+    if (PM.questionStory) q = PM.questionStory.accept(raw, q, ctx);
     return q;
   }
 
@@ -281,7 +329,8 @@ import bankData from './ai-bank.json';
   }
 
   function match(q, ctx) {
-    return q && q.topic === ctx.topic && q.tier === ctx.tier && q.kind === ctx.kind;
+    if (!q || q.topic !== ctx.topic || q.tier !== ctx.tier || q.kind !== ctx.kind) return false;
+    return q.source !== 'ai' || !PM.questionStory || PM.questionStory.matches(q, ctx);
   }
 
   A.pick = function (ctx) {
@@ -294,6 +343,8 @@ import bankData from './ai-bank.json';
       var k = codeKey(q.code || q.starter);
       return !k || !codes[k];
     });
+    var adaptive = pool.filter(function (q) { return q.adaptive === true; });
+    if (adaptive.length) pool = adaptive;
     var target = Number(ctx.target);
     if (isFinite(target)) {
       var desired = 1 - Math.max(0, Math.min(1, target));
@@ -319,10 +370,10 @@ import bankData from './ai-bank.json';
           PM.validation.question(q).then(function (result) {
             q._validating = false;
             if (result && result.ok) q.validated = true;
-            else A._cache = A._cache.filter(function (x) { return x.id !== q.id; });
+            else A._cache = A._cache.filter(function (x) { return x !== q; });
           }, function () {
             q._validating = false;
-            A._cache = A._cache.filter(function (x) { return x.id !== q.id; });
+            A._cache = A._cache.filter(function (x) { return x !== q; });
           });
         }
       }
@@ -336,7 +387,9 @@ import bankData from './ai-bank.json';
   }
 
   function request(ctx) {
-    if (!ENDPOINT) return Promise.reject(new Error('AI endpoint is not configured'));
+    if (!A.enabled || !secureAdaptationEndpoint(ENDPOINT)) {
+      return Promise.reject(new Error('AI endpoint is not configured securely'));
+    }
     var url = /\/chat\/completions$/.test(ENDPOINT) ? ENDPOINT : ENDPOINT + '/chat/completions';
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
@@ -356,7 +409,7 @@ import bankData from './ai-bank.json';
     if (/api\.openai\.com/i.test(ENDPOINT)) {
       body.response_format = { type: 'json_object' };
     }
-    return fetch(url, {
+    return providerFetch(url, {
       method: 'POST',
       headers: headers,
       signal: controller.signal,
@@ -384,6 +437,98 @@ import bankData from './ai-bank.json';
     });
   }
 
+  A._requestJson = function (model, system, user, options) {
+    var opts = options || {};
+    if (!A.enabled || !secureAdaptationEndpoint(ENDPOINT)) {
+      return Promise.reject({ kind: 'configuration', status: null });
+    }
+    var url = /\/chat\/completions$/.test(ENDPOINT) ? ENDPOINT : ENDPOINT + '/chat/completions';
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+    var headers = { 'Content-Type': 'application/json' };
+    if (API_KEY) headers.Authorization = 'Bearer ' + API_KEY;
+    var body = {
+      model: model,
+      temperature: typeof opts.temperature === 'number' ? opts.temperature : 0,
+      max_tokens: opts.maxTokens || 800,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user }
+      ]
+    };
+    if (/api\.openai\.com/i.test(ENDPOINT)) body.response_format = { type: 'json_object' };
+    return providerFetch(url, {
+      method: 'POST',
+      headers: headers,
+      signal: controller.signal,
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error'
+    }).then(function (res) {
+      return res.text().then(function (raw) {
+        if (!res.ok) throw { kind: 'http', status: res.status };
+        if (raw.length > 65536) throw { kind: 'parse', status: null };
+        var data;
+        try { data = JSON.parse(raw); } catch (error) { throw { kind: 'parse', status: null }; }
+        var content = data && data.choices && data.choices[0] && data.choices[0].message &&
+          data.choices[0].message.content;
+        if (content && typeof content === 'object') return content;
+        var text = String(content || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        try { return JSON.parse(text); } catch (error) { throw { kind: 'parse', status: null }; }
+      });
+    }).catch(function (error) {
+      if (error && error.kind) throw error;
+      throw { kind: error && error.name === 'AbortError' ? 'timeout' : 'network', status: null };
+    }).finally(function () {
+      clearTimeout(timer);
+    });
+  };
+
+  A._validateAndCache = function (raw, ctx) {
+    var q = normalize(raw, ctx);
+    if (!q) return Promise.resolve({ ok: false, reason: 'invalid' });
+    if (ctx && Array.isArray(ctx.used) && ctx.used.indexOf(q.id) >= 0) {
+      return Promise.resolve({ ok: false, reason: 'duplicate' });
+    }
+    var generatedCode = codeKey(q.code || q.starter);
+    if (generatedCode && ctx && Array.isArray(ctx.codes) && ctx.codes.some(function (code) {
+      return codeKey(code) === generatedCode;
+    })) {
+      return Promise.resolve({ ok: false, reason: 'duplicate' });
+    }
+    if (!PM.validation || typeof PM.validation.question !== 'function' || !PM.py ||
+        typeof PM.py.ensureWorker !== 'function' || typeof PM.py.runUntrusted !== 'function') {
+      return Promise.resolve({ ok: false, reason: 'validation-unavailable' });
+    }
+    var worker = PM.py.ensureWorker();
+    if (!worker || PM.py.status !== 'worker') {
+      return Promise.resolve({ ok: false, reason: 'validation-unavailable' });
+    }
+    q.adaptive = true;
+    q.validated = false;
+    var pending;
+    try { pending = PM.validation.question(q); } catch (error) {
+      return Promise.resolve({ ok: false, reason: 'rejected' });
+    }
+    return Promise.resolve(pending).then(function (result) {
+      if (PM.py.status !== 'worker') {
+        return { ok: false, reason: 'validation-unavailable' };
+      }
+      if (!result || result.ok !== true) return { ok: false, reason: 'rejected' };
+      q.validated = true;
+      var existing = A._cache.find(function (item) { return item.id === q.id && item.adaptive === true && item.validated === true; });
+      if (existing) return { ok: true, question: existing };
+      A._cache = A._cache.filter(function (item) { return item.id !== q.id; });
+      A._cache.push(q);
+      if (A._cache.length > 40) A._cache.splice(0, A._cache.length - 40);
+      return { ok: true, question: q };
+    }, function () {
+      return { ok: false, reason: 'rejected' };
+    });
+  };
+
   A.prefetch = function (ctx) {
     if (!A.enabled || !ctx) return Promise.resolve(null);
     if (A.pick(ctx)) return Promise.resolve(true);
@@ -392,8 +537,10 @@ import bankData from './ai-bank.json';
     if (A._batch && A._batchKey === key && !A._batchDone) return A._batch;
     A._batchKey = key;
     A._batchDone = false;
-    var batch = request(ctx).then(function (list) {
-      A._ingest(list, ctx);
+    var batchCtx = Object.assign({}, ctx);
+    delete batchCtx.kind;
+    var batch = request(batchCtx).then(function (list) {
+      A._ingest(list, batchCtx);
       return true;
     }).catch(function (err) {
       A.lastError = String(err && err.message || err);
@@ -425,7 +572,10 @@ import bankData from './ai-bank.json';
       enabled: A.enabled,
       endpoint: A.endpoint,
       model: A.model,
+      models: MODELS.slice(),
       hasKey: !!API_KEY,
+      confirmationRequired: !!API_KEY && !AI_CONFIRMED,
+      analysisReady: A.enabled && MODELS.length >= 2 && secureAdaptationEndpoint(ENDPOINT),
       bank: BANK.length,
       cache: A._cache.length,
       blockedUntil: A._cooldown,

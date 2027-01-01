@@ -2,7 +2,7 @@
 
 Pythomon is a browser game that teaches Python. You catch and battle
 creatures, and each battle is a small Python challenge. Answer the
-challenge to act, and watch real Python code run to verify it.
+challenge to act, and run code answers to verify them.
 
 The game runs in the browser. Python runs in a Web Worker through
 [Pyodide](https://pyodide.org/), so no server is needed.
@@ -63,7 +63,9 @@ AI SETTINGS, and any compatible provider works. Players supply their own key;
 it is stored in browser localStorage and never committed to the repository or
 written to the game save. No key is bundled with the app, and no build reads
 one from `.env`; the game is keyless until a player enters a key. The static
-bank answers whenever a request fails.
+bank answers whenever a request fails. A saved key requires **I UNDERSTAND · CONTINUE** on every page load before the game or any AI request starts. The warning recommends a dedicated low-limit key instead of a production key.
+
+Every question has a story contract with a chapter and learning purpose. Codex practice uses the exact lesson outcome, and battles use the current trainer or map. Ordinary and adaptive AI must return that contract unchanged; drift is rejected before caching.
 
 See [docs/AI.md](docs/AI.md) for the configuration and fallback table,
 [docs/PROMPTS.md](docs/PROMPTS.md) for every prompt sent, and
@@ -71,13 +73,25 @@ See [docs/AI.md](docs/AI.md) for the configuration and fallback table,
 
 ## Adaptive practice, mastery and debriefing
 
-The game records one event per answered question and keeps an Elo estimate and
-a BKT probability per topic. Question selection prefers the 70 to 85 percent
-success band. The pause menu has MASTERY for a per-topic view (START toggles
-Elo and BKT), TEACHER for a run summary, and EXPORT for a JSON progress file.
-Each gym shows its goal, and each gym and the final boss end with a debrief
-screen that stores a free-text next step. See
-[docs/ADAPTIVE_LEARNING.md](docs/ADAPTIVE_LEARNING.md).
+The algorithmic path records each answer and keeps an Elo estimate and a BKT
+probability per topic. Static question selection prefers the 70 to 85 percent
+predicted-success band. The optional AI path uses explicit consent, at least two
+model ids for error analysis and a separate generation action. It sends only a
+coarse anonymous summary, then requires executable validation for the generated
+question. The pause menu has MASTERY for a per-topic view (START toggles Elo and
+BKT), TEACH for a run summary, and EXPORT for the Local Research Log. Each gym
+shows its goal, and each gym and Null end with a debrief screen that stores a
+free-text next step. See [docs/ADAPTIVE_LEARNING.md](docs/ADAPTIVE_LEARNING.md).
+
+## Local Research Log
+
+The browser stores question attempts, mistakes, playtime, pauses, selection
+estimates, reflection, progression and collaboration turns. Nothing uploads
+automatically. AI adaptation is a separate opt-in: only an exact-previewed,
+coarse anonymous summary goes to the selected models after consent. EXPORT
+offers JSON, CSV and readable TXT with session and
+category filters. Response text is excluded by default, and the preview is the
+exact downloaded file. Research-only deletion preserves the save and AI settings. **DELETE ALL PYTHOMON DATA** separately removes the save, research log, AI configuration and sound preference after confirmation, while preserving other projects on the origin. See [docs/RESEARCH_LOG.md](docs/RESEARCH_LOG.md) for the research-grounded event dictionary and privacy limits.
 
 ## Seeded challenge links
 

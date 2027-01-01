@@ -352,11 +352,11 @@ PM.codex = {
     let correct = 0;
     let asked = 0;
     for (const kind of kinds) {
-      const ch = PM.challenges.get(lesson.topic, lesson.tier, kind, PM.state.battleSeen, function (list) {
-        return PM.mastery ? PM.mastery.choose(list, lesson.topic) : PM.pick(list);
+      const ch = PM.challenges.get(lesson.topic, lesson.tier, kind, PM.state.battleSeen, function (list, selectedTopic) {
+        return PM.mastery ? PM.mastery.choose(list, selectedTopic || lesson.topic) : PM.pick(list);
       });
       if (!ch) continue;
-      const ok = await PM.pc.open(ch, { title: 'DRILL ' + lesson.id });
+      const ok = await PM.pc.open(ch, { title: 'DRILL ' + lesson.id, lessonId: lesson.id });
       if (ok === null) break;
       asked += 1;
       if (ok === true) correct += 1;
@@ -377,14 +377,14 @@ PM.codex = {
     if (!lesson) return false;
     PM.curriculum.markSeen(id);
     const kind = practiceKind(lesson);
-    const ch = PM.challenges.get(lesson.topic, lesson.tier, kind, PM.state.battleSeen, function (list) {
-      return PM.mastery ? PM.mastery.choose(list, lesson.topic) : PM.pick(list);
+    const ch = PM.challenges.get(lesson.topic, lesson.tier, kind, PM.state.battleSeen, function (list, selectedTopic) {
+      return PM.mastery ? PM.mastery.choose(list, selectedTopic || lesson.topic) : PM.pick(list);
     });
     if (!ch) {
       PM.toast('NO PRACTICE READY');
       return false;
     }
-    const ok = await PM.pc.open(ch, { title: 'CODEX' });
+    const ok = await PM.pc.open(ch, { title: 'CODEX', lessonId: lesson.id });
     if (ok === true) {
       PM.curriculum.markDone(id);
       PM.audio.win();

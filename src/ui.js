@@ -215,8 +215,10 @@
   };
 
   /* ---------------- challenge ---------------- */
-  U.challenge = function (ch, title) {
-    return PM.pc.open(ch, title ? { title: title } : undefined).then(function (ok) {
+  U.challenge = function (ch, title, opts) {
+    var options = Object.assign({}, opts);
+    if (title) options.title = title;
+    return PM.pc.open(ch, options).then(function (ok) {
       return ok;
     });
   };

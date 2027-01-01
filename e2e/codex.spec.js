@@ -11,7 +11,35 @@ test('the skill tree lists all 54 skills and starts a drill', async ({ page }) =
   await page.locator('.codex-practice').click();
   await page.waitForFunction(() => window.PM && PM.pc.active);
   expect(await page.evaluate(() => PM.pc.inspect().kind)).toBe('mc');
+  expect(await page.evaluate(() => PM.pc.inspect().story)).toEqual({
+    chapterId: 'ch1',
+    context: 'The Day the Numbers Stopped · VERDANT VALE',
+    purpose: 'Tell a number from text and print both.',
+    lessonId: '1.1'
+  });
   await page.keyboard.press('Escape');
+});
+
+test('Codex fallback selection uses the selected question topic', async ({ page }) => {
+  await page.goto('/?debug=world&map=verdant&x=9&y=9');
+  await page.waitForFunction(() => window.PM && PM.state && PM.codex);
+  const result = await page.evaluate(async () => {
+    PM.state.battleSeen = PM.challenges.int.novice.map((question) => question.id);
+    PM.state.mastery.int = { rating: 1500 };
+    PM.state.mastery.bool = { rating: 800 };
+    const topics = [];
+    const choose = PM.mastery.choose;
+    PM.mastery.choose = function (list, topic) {
+      topics.push(topic);
+      return choose(list, topic);
+    };
+    let opened = null;
+    PM.pc.open = async function (question) { opened = question; return null; };
+    await PM.codex.practise('2.1');
+    return { opened, topics };
+  });
+  expect(result.opened.topic).toBe('bool');
+  expect(result.topics).toEqual(['bool']);
 });
 
 test('the Codex shows all 54 lessons and opens one practice at a time', async ({ page }) => {

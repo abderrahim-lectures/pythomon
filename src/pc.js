@@ -12,6 +12,42 @@
   var cvs = null;
   var lastTap = null;
 
+  function researchEvent(category, verb, data) {
+    if (!PM.research || typeof PM.research.record !== 'function') return null;
+    try { return PM.research.record(category, verb, data || {}); } catch (e) { return null; }
+  }
+
+  function researchActive() {
+    return PM.research && typeof PM.research.activeMs === 'function' ? PM.research.activeMs() : 0;
+  }
+
+  function researchElapsed(s) {
+    return (s.researchOffset || 0) + Math.max(0, researchActive() - s.researchStartActive);
+  }
+
+  PC.rebaseResearch = function (preserve) {
+    if (!S) return;
+    var active = researchActive();
+    if (preserve) {
+      S.researchOffset = (S.researchOffset || 0) + Math.max(0, active - S.researchStartActive);
+    }
+    S.researchStartActive = active;
+  };
+
+  function researchQuestion(s) {
+    return {
+      questionId: s.ch && s.ch.id,
+      topic: s.topic,
+      tier: s.ch && s.ch.tier,
+      kind: s.kind,
+      source: s.ch && s.ch.source || 'bank',
+      title: s.title,
+      questionEventId: s.researchShownId || null,
+      storyChapter: s.ch && s.ch.story && s.ch.story.chapterId || null,
+      storyPurpose: s.ch && s.ch.story && s.ch.story.purpose || null
+    };
+  }
+
   var FONT_SM = 8;
   var LH = 9;
   var CODE_LH = 9;
@@ -137,6 +173,7 @@
     S = {
       ch: ch,
       title: (opts && opts.title) || 'TRAINER PC',
+      collaboration: !opts || opts.collaboration !== false,
       kind: kindOf(ch),
       topic: topicFor(ch),
       phase: 'answer',
@@ -489,6 +526,7 @@
     var typed = String(S.value).trim();
     var full = (S.before + typed + S.after).trim();
     var accept = S.ch.accept || [];
+    S.researchPending = { response: full, input: typed, fullResponse: full };
     var ok = accept.some(function (a) {
       a = String(a).trim();
       return a === typed || a === full;
@@ -499,12 +537,43 @@
   function answerMC(i) {
     if (!S || S.kind !== 'mc' || S.phase !== 'answer') return;
     var order = S.order || [];
-    var ok = (order[i] === undefined ? i : order[i]) === S.ch.answer;
+    var original = order[i] === undefined ? i : order[i];
+    S.researchPending = {
+      response: S.ch.options && S.ch.options[original],
+      selectedOption: original,
+      displayIndex: i
+    };
+    var ok = original === S.ch.answer;
     feedback(ok, ok ? 'CORRECT' : 'WRONG', ok ? [] : answerNote(), explainLines(), false);
   }
 
   function feedback(ok, title, note, body, isCode) {
     if (!S) return;
+    var pending = S.researchPending || {};
+    var attempt = S.attempts + 1;
+    researchEvent('question', 'response-submitted', {
+      object: { id: S.ch.id, type: 'quiz' },
+      extensions: researchQuestion(S),
+      result: {
+        success: !!ok,
+        completion: !!ok,
+        response: pending.response,
+        extensions: {
+          attempt: attempt,
+          firstAttempt: attempt === 1,
+          input: pending.input,
+          fullResponse: pending.fullResponse,
+          selectedOption: pending.selectedOption,
+          displayIndex: pending.displayIndex,
+          language: pending.language,
+          execution: pending.execution,
+          elapsedMs: Date.now() - S.startedAt,
+          activeMs: researchElapsed(S)
+        }
+      }
+    });
+    S.researchAttempts.push({ success: !!ok, at: Date.now() });
+    S.researchPending = {};
     S.attempts += 1;
     S.phase = 'feedback';
     S.result = ok;
@@ -521,6 +590,11 @@
       ok: ok, title: title, note: note || [], body: body || [],
       code: !!isCode, actions: actions, sel: 0
     };
+    researchEvent('feedback', 'shown', {
+      object: { id: S.ch.id, type: 'feedback' },
+      extensions: researchQuestion(S),
+      result: { completion: false, extensions: { title: title, retryOffered: !ok } }
+    });
     announce();
   }
 
@@ -529,6 +603,11 @@
     var a = S.fb.actions[i];
     if (!a) return;
     if (a.retry) {
+      researchEvent('question', 'retry', {
+        object: { id: S.ch.id, type: 'quiz' },
+        extensions: researchQuestion(S),
+        result: { completion: false, extensions: { previousAttempts: S.attempts } }
+      });
       S.phase = 'answer';
       S.fb = null;
       announce();
@@ -540,8 +619,15 @@
   function tryRun() {
     if (!S || S.kind !== 'code' || S.phase !== 'answer' || S.running) return;
     S.running = true;
+    S.researchPending = { response: S.lines.join('\n'), language: 'python' };
     var own = S; // the answer belongs to this session, not to whatever opens next
-    PM.py.run({
+    var generated = S.ch && (S.ch.adaptive === true || S.ch.source === 'ai');
+    var run = generated ? PM.py.runUntrusted : PM.py.run;
+    if (typeof run !== 'function') {
+      showCodeResult({ ok: false, error: 'Python worker is unavailable.', results: [] });
+      return;
+    }
+    run.call(PM.py, {
       kind: S.ch.mode,
       code: S.lines.join('\n'),
       fn: S.ch.fn || '',
@@ -569,6 +655,11 @@
   function showCodeResult(res) {
     if (!S) return;
     S.running = false;
+    S.researchPending.execution = {
+      error: res && res.error ? String(res.error).slice(0, 2000) : null,
+      timeout: !!(res && res.timeout),
+      tests: res && Array.isArray(res.results) ? res.results : []
+    };
     var useCode = /\n/.test(String(S.ch.explain || ''));
     var fix = useCode ? codeLines(S.ch.explain) : wrapWords(S.ch.explain || '', WRAP);
     if (!fix.length) fix = ['No explanation for this question.'];
@@ -651,7 +742,7 @@
     PM.ui.frame(2, 2, 156, 140);
     PM.rect(4, 4, 152, 12, C.head);
     PM.text(S.title, 7, 7, C.cream, FONT_SM);
-    var chip = (S.ch.source === 'ai' ? 'AI ' : '') + (TOPIC_SHORT[S.topic] || S.topic.toUpperCase()) + '/' + (TIER[S.ch.tier] || '');
+    var chip = (S.ch.adaptive === true ? 'ADAPT AI ' : (S.ch.source === 'ai' ? 'AI ' : '')) + (TOPIC_SHORT[S.topic] || S.topic.toUpperCase()) + '/' + (TIER[S.ch.tier] || '');
     PM.text(chip, 151 - chip.length * FONT_SM, 7, C.gold, FONT_SM);
     PM.rect(7, 17, 146, 1, C.gold);
     if (S.phase !== 'feedback') {
@@ -889,7 +980,24 @@
       return Promise.resolve(null);
     }
     if (PC.active && S && S._promise) return S._promise;
+    if (PM.questionStory) {
+      if (opts && opts.lessonId) ch = PM.questionStory.bind(ch, { topic: ch.topic, lessonId: opts.lessonId });
+      else if (!ch.story) ch = PM.questionStory.bind(ch, {
+        topic: ch.topic, chapterId: opts && opts.chapterId,
+        mapId: PM.world && PM.world.mapId
+      });
+    }
     initS(ch, opts);
+    S.researchStartActive = researchActive();
+    S.researchOffset = 0;
+    S.researchAttempts = [];
+    S.researchPending = {};
+    var shown = researchEvent('question', 'shown', {
+      object: { id: S.ch.id, type: 'quiz' },
+      extensions: researchQuestion(S),
+      result: { completion: false }
+    });
+    S.researchShownId = shown && shown.id;
     ensureInput();
     PC.active = true;
     var p = new Promise(function (res) { resolveFn = res; });
@@ -915,6 +1023,7 @@
       wrapped: (S.wrapped || []).slice(),
       title: S.title,
       source: S.ch && S.ch.source || 'bank',
+      story: S.ch && S.ch.story ? Object.assign({}, S.ch.story) : null,
       hint: hint(),
       off: lay.off,
       maxRows: lay.maxRows,
@@ -974,6 +1083,34 @@
     var res = resolveFn;
     resolveFn = null;
     PC.active = false;
+    var mistakes = (S.researchAttempts || []).filter(function (a) { return !a.success; }).length;
+    var details = {
+      attempts: S.attempts,
+      mistakes: mistakes,
+      elapsedMs: Date.now() - S.startedAt,
+      activeMs: researchElapsed(S),
+      attemptHistory: S.researchAttempts || [],
+      mode: S.title
+    };
+    researchEvent('question', ok === null ? 'cancelled' : 'completed', {
+      object: { id: S.ch.id, type: 'quiz' },
+      extensions: researchQuestion(S),
+      result: ok === null
+        ? { completion: false, extensions: details }
+        : { success: !!ok, completion: true, extensions: details }
+    });
+    var player = /^PLAYER ([12])$/.exec(S.title);
+    if (player && S.collaboration) {
+      researchEvent('collaboration', 'turn-completed', {
+        object: { id: S.ch.id, type: 'turn' },
+        extensions: researchQuestion(S),
+        result: {
+          success: ok === true,
+          completion: ok !== null,
+          extensions: Object.assign({}, details, { role: 'player' + player[1], mode: 'hotseat-challenge' })
+        }
+      });
+    }
     // Only an answered question advances the topic ladder; leaving with B/ESC
     // must not skip the teaching order.
     if (ok !== null && S && PM.state) {

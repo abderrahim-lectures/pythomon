@@ -187,6 +187,98 @@
     });
   };
 
+  function sameValue(left, right) {
+    if (left == null || right == null) return left == null && right == null;
+    if (typeof left === 'boolean' || typeof right === 'boolean') return left === right;
+    if (typeof left === 'number' && typeof right === 'number') return Math.abs(left - right) < 1e-9;
+    if (Array.isArray(left) || Array.isArray(right)) {
+      if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+      return left.every(function (value, index) { return sameValue(value, right[index]); });
+    }
+    if (typeof left === 'object' && typeof right === 'object') {
+      var a = Object.keys(left).sort();
+      var b = Object.keys(right).sort();
+      return sameValue(a, b) && a.every(function (key) { return sameValue(left[key], right[key]); });
+    }
+    return left === right;
+  }
+
+  function mergeTrustedResult(raw, payload) {
+    if (!raw || raw.ok !== true) return raw || { ok: false, error: 'validation-unavailable', results: [] };
+    if (payload.kind === 'stdout') return { ok: true, stdout: raw.stdout, results: [] };
+    if (payload.kind === 'expr') {
+      var expected = payload.tests[0].expect;
+      return { ok: true, results: [{ pass: sameValue(raw.got, expected), got: raw.got, expect: expected, error: null }] };
+    }
+    return {
+      ok: true,
+      results: payload.tests.map(function (test, index) {
+        var actual = raw.results && raw.results[index] || {};
+        return {
+          pass: !actual.error && sameValue(actual.got, test.expect),
+          got: actual.got,
+          expect: test.expect,
+          error: actual.error || null
+        };
+      })
+    };
+  }
+
+  function requestNonce() {
+    try {
+      var values = new Uint32Array(4);
+      globalThis.crypto.getRandomValues(values);
+      return Array.from(values).join('-');
+    } catch (error) {
+      return null;
+    }
+  }
+
+  P.runUntrusted = function (payload) {
+    var previousStatus = P.status;
+    var worker;
+    try { worker = new Worker(new URL('py-worker.js', document.baseURI)); }
+    catch (error) {
+      P.status = 'main';
+      return Promise.resolve({ ok: false, error: 'validation-unavailable', results: [] });
+    }
+    P.status = 'worker';
+    var id = ++P._seq;
+    var nonce = requestNonce();
+    if (!nonce) {
+      worker.terminate();
+      P.status = previousStatus;
+      return Promise.resolve({ ok: false, error: 'validation-unavailable', results: [] });
+    }
+    return new Promise(function (resolve) {
+      var finished = false;
+      function finish(result) {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        try { worker.terminate(); } catch (error) {}
+        P.status = previousStatus;
+        resolve(mergeTrustedResult(result, payload));
+      }
+      // A fresh worker must load Python on every untrusted run.
+      var timer = setTimeout(function () {
+        finish({ ok: false, timeout: true, error: 'Your code took too long. A loop may never end.', results: [] });
+      }, TIMEOUT + BOOT_TIMEOUT);
+      worker.onmessage = function (event) {
+        if (event.data && event.data.type === 'ready') { return; }
+        if (!event.data || event.data.id !== id || event.data.nonce !== nonce) return;
+        finish(event.data);
+      };
+      worker.onerror = function () { finish({ ok: false, error: 'validation-unavailable', results: [] }); };
+      var clean = { kind: payload.kind, code: payload.code, fn: payload.fn };
+      if (payload.kind === 'func') {
+        clean.tests = (payload.tests || []).map(function (test) { return { args: test.args }; });
+      }
+      try { worker.postMessage({ type: 'untrusted', id: id, nonce: nonce, payload: clean }); }
+      catch (error) { finish({ ok: false, error: 'validation-unavailable', results: [] }); }
+    });
+  };
+
   P.available = function () {
     return P.status !== 'error';
   };

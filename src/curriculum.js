@@ -356,12 +356,22 @@
     return !!(PM.state && Array.isArray(PM.state.codexDone) && PM.state.codexDone.indexOf(id) >= 0);
   };
 
+  function progressionEvent(verb, id) {
+    if (!PM.research || typeof PM.research.record !== 'function') return;
+    PM.research.record('progression', verb, {
+      object: { id: id, type: 'lesson' },
+      extensions: { lessonId: id, badgeCount: C.badgeCount(), moveKinds: C.moveKinds(), targetRate: C.targetRate() },
+      result: { completion: verb === 'lesson-completed', extensions: C.stats() }
+    });
+  }
+
   C.markSeen = function (id) {
     if (!PM.state || !C.byId[id]) return;
     if (!Array.isArray(PM.state.codexSeen)) PM.state.codexSeen = [];
     if (PM.state.codexSeen.indexOf(id) < 0) {
       PM.state.codexSeen.push(id);
       if (PM.state.codexSeen.length > 80) PM.state.codexSeen.shift();
+      progressionEvent('lesson-seen', id);
       if (PM.autosave) PM.autosave();
     }
   };
@@ -373,6 +383,7 @@
     if (PM.state.codexDone.indexOf(id) < 0) {
       PM.state.codexDone.push(id);
       if (PM.state.codexDone.length > 80) PM.state.codexDone.shift();
+      progressionEvent('lesson-completed', id);
       if (PM.autosave) PM.autosave();
     }
   };

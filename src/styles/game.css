@@ -623,7 +623,52 @@ body.ai-settings-open { overflow: hidden; }
   word-break: break-word;
 }
 
+/* Research log dialog reuses the AI settings overlay; only the extra controls need rules. */
+body.research-open { overflow: hidden; }
+
+.research-panel {
+  width: min(94vw, 560px);
+  max-height: min(92vh, 740px);
+}
+
+.research-categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+
+.research-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 7px;
+  color: var(--shell-lo);
+  cursor: pointer;
+}
+
+.research-check input {
+  width: auto;
+  margin: 0;
+}
+
+.research-preview {
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: #fffdf3;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: pre;
+}
+
 @media (max-width: 480px) {
+  .research-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .research-preview { font-size: 9px; max-height: 160px; }
   .ai-settings-panel { padding: 14px 12px; font-size: 7px; }
   .ai-settings-title { font-size: 12px; }
   .ai-settings-input { font-size: 11px; }

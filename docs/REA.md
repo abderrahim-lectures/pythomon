@@ -1,9 +1,7 @@
 # REA on the ROM
 
-Serves instruction 6. The reference file is
-`/tmp/opencode/ambrosia/ambrosia jan 3 2025 ver.gbc`, from the owner's
-`Pokemon Ambrosia.zip`. The game keeps original art and code. The ROM is read
-for structure only.
+Serves instruction 6. The reference is an owner-provided Pokémon Ambrosia ROM.
+The game keeps original art and code. The ROM is read for structure only.
 
 Status: Historical reference. No ROM data, text or art is shipped. Asset terms
 are in [../NOTICE.md](../NOTICE.md); the documentation index is

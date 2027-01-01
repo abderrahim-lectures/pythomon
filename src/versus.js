@@ -39,7 +39,7 @@
     var move = moves[idx];
     var topic = PM.data.SPECIES[foe.sp].type;
     var chooser = PM.mastery
-      ? function (list) { return PM.mastery.choose(list, topic); }
+      ? function (list, selectedTopic) { return PM.mastery.choose(list, selectedTopic || topic); }
       : null;
     var ch = PM.challenges.get(topic, 'apprentice', move.kind, V.s.used, chooser);
     if (!ch) {
@@ -48,6 +48,17 @@
     }
     V.s.menu = 'question';
     var ok = await PM.pc.open(ch, { title: 'P' + (side + 1) + ' ' + move.name });
+    if (PM.research && typeof PM.research.record === 'function') {
+      PM.research.record('collaboration', 'turn-completed', {
+        object: { id: ch.id, type: 'turn' },
+        extensions: { questionId: ch.id, topic: topic },
+        result: {
+          success: ok === true,
+          completion: ok !== null,
+          extensions: { role: 'player' + (side + 1), mode: 'versus', move: move.name }
+        }
+      });
+    }
     if (ok === null) return false;    markUsed(ch.id);
     if (!ok) {
       await PM.say(['PLAYER ' + (side + 1) + ' lost the thread.', 'The move did not land.']);

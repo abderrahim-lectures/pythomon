@@ -2,7 +2,7 @@
 
 Pythomon answers each battle question from a small static bank shipped with the game or from an optional live challenger that writes a fresh batch for the current topic and tier. This document describes the question path as it exists, the provider-agnostic OpenAI-compatible configuration, the request and validation rules, the fallback behaviour and the settings modal. See [ARCHITECTURE.md](ARCHITECTURE.md) for the module map and save format, [PROMPTS.md](PROMPTS.md) for every system and user prompt, and [REPRODUCTION.md](REPRODUCTION.md) for setup and deployment.
 
-**Status:** The static bank, the live client, browser storage, the Preact settings modal and executable validation are current. The default profile is OpenRouter's OpenAI-compatible endpoint with `particle-ai/particle-1:free`; every field is editable and any compatible provider works. A manual run on 29 November 2026 returned three valid questions and cached all three kinds. The repository tests still mock or skip the live request, so a provider change is checked with `npm run check:free-models`.
+**Status:** The static bank, live client, model-list configuration, Preact settings modal, opt-in multi-model analysis and executable validation are current. The default profile is OpenRouter's OpenAI-compatible endpoint with `particle-ai/particle-1:free`; every field is editable and any compatible provider works. Automated AI-adaptation tests use mocked providers and validation. Live-provider checks remain separate.
 
 ## Question path (Current)
 
@@ -20,7 +20,7 @@ A live request produces one batch for a topic and tier. The prompt asks for exac
 
 `src/battle.js` calls `PM.ai.prefetch` when a battle starts, with the battle topic, tier, used ids and seen code bodies. When a move needs a question, `pickChallenge` awaits `PM.ai.get` with a 900 ms cap. TAP asks for `mc`, PUSH for `fill`, BREAK for `code`, and a capsule catch asks for `mc`. A null answer falls through to `PM.challenges.get`.
 
-The challenge screen grades the answer: multiple choice and fill in JavaScript, code through `PM.py.run`. `PM.pc.open` returns `null` for a cancel, `false` for a wrong answer that was continued, and `true` for a correct answer. A missing question also resolves to `null`, so a failed AI batch cannot break the battle loop. Used ids and code bodies are recorded only after a real answer, with the save lists `battleSeen` and `battleCodes` bounded at 400 entries.
+The challenge screen grades the answer: multiple choice and fill in JavaScript, code through `PM.py.run` for local and bank questions. Generated code uses `PM.py.runUntrusted`, which refuses the main-thread fallback. `PM.pc.open` returns `null` for a cancel, `false` for a wrong answer that was continued, and `true` for a correct answer. A missing question also resolves to `null`, so a failed AI batch cannot break the battle loop. Used ids and code bodies are recorded only after a real answer, with the save lists `battleSeen` and `battleCodes` bounded at 400 entries.
 
 ## OpenAI-compatible configuration (Decision)
 
@@ -35,9 +35,11 @@ place for repository secrets, so there is no proxy; see
 
 ### Endpoint and key storage
 
-`PM.ai.configure({ endpoint, key, model })` normalizes the endpoint, stores `{endpoint, key, model}` in `localStorage` under `pythomon.ai.v1`, and resets the live cache. The key stays in that browser profile. `PM.ai.reset()` removes the stored object and restores build-time defaults. A stored object takes precedence over `VITE_AI_ENDPOINT` and `VITE_AI_MODEL`.
+`PM.ai.configure({ endpoint, key, model, models })` normalizes the endpoint and stores `{endpoint, key, model, models}` in `localStorage` under `pythomon.ai.v1`. The primary `model` drives normal question generation. `models` holds up to three trimmed, deduplicated ids, with the primary first. Older records load as a one-item list. CLEAR KEY preserves the list and RESET restores one default model. Configuration changes reset the live cache.
 
-The request URL is the endpoint plus `/chat/completions`, unless the endpoint already ends that way. `Authorization: Bearer <key>` is sent only when a key is present. A non-local endpoint without a key is disabled; a local endpoint such as `http://localhost:1234/v1` may run keyless.
+A saved key requires an explicit startup confirmation on each page load. Game startup waits for **I UNDERSTAND · CONTINUE**. Ordinary and adaptive requests stay blocked until that click. The warning says not to use a production API key without understanding the risks and recommends a dedicated low-limit key. Configuring a key during the current session counts as an explicit action. The next reload asks again.
+
+The request URL is the endpoint plus `/chat/completions`, unless the endpoint already ends that way. `Authorization: Bearer <key>` is sent only when a key is present. Every remote endpoint must use HTTPS. Local endpoints such as `http://localhost:1234/v1` may run keyless. URL userinfo is refused. Requests omit browser credentials, disable redirects and use no-referrer and no-store options. A non-local endpoint without a key is disabled.
 
 ### Model and endpoint
 
@@ -91,6 +93,16 @@ list changes, so rerun the check before changing the default. The first battle
 of a session may still use the static bank while the batch arrives; later
 battles draw on the cache.
 
+## Multi-model AI adaptation (Current)
+
+The Local Research Log has an optional AI ADAPTATION area. It builds `pythomon.adaptation-summary.v1` from selected local xAPI-like events. The summary uses enum values, count and duration buckets, rounded estimates and a 4,096-byte cap. It contains no participant or session ids, timestamps, raw answers, code, reflections, execution details or credentials. Aggregation reduces identifiability but does not guarantee anonymity.
+
+The learner sees the exact summary and endpoint host before any request. Consent and clicking ANALYZE send the same summary to at least two different model ids at temperature zero. Two valid responses are required. Targets must name a topic and question kind present in the summary. They must also match a current battle topic and tier, so a generated question has a real selection context. The deterministic merge ranks by model support and mean priority, with a lexical tie-break. It does not prove that models are independent or that a target improves learning.
+
+The learner reviews the exact generation user prompt and clicks GENERATE. The primary model receives that prompt, with the summary, validated target and trusted story contract. Local used ids and code bodies only reject duplicates; they never enter the adaptive provider prompt. One generated question must pass shape checks and worker-backed executable validation. Accepted entries carry `adaptive: true`, show `ADAPT AI` in the exact matching battle context, use the `ai-adaptive` research branch and take priority over the bank. Audit events keep only branch and count fields.
+
+Remote cleartext HTTP is refused for this path. Requests omit browser credentials, disable redirects and use no-referrer and no-store options. Provider errors map to fixed local codes without raw response text. One failed analysis prevents generation; a validation failure leaves the cache empty. Normal prefetch still uses only the primary model.
+
 ## How to tell whether AI is in use (Current)
 
 Two different systems are easy to confuse:
@@ -110,7 +122,7 @@ same facts programmatically: `enabled`, `hasKey`, `cache`, `lastError`.
 
 ## Settings modal (Current)
 
-`src/ai-settings.js` draws a Preact and htm modal outside the game canvas, styled like the console. It is reachable from AI SETTINGS on the title menu and AI KEY on the pause menu. It collects endpoint, key and model; SAVE calls `PM.ai.configure`, RESET calls `PM.ai.reset`, CLEAR KEY stores an empty key, and CLOSE returns to the caller. TEST KEY sends a tiny request with the values currently in the form, shows the HTTP status and latency, and does not save the configuration or touch the question cache. The key field is masked, with a SHOW toggle; a saved key is replaced only when the player types a new one. The modal reads `PM.ai.current()` and `PM.ai.status()` to show live state, key presence, bank and cache counts, cooldown and last error. It warns that the key is readable by anyone with the device or another script on the same GitHub Pages origin. Gameplay keys are ignored while it is open. The unit and end-to-end tests cover storage, the configured endpoint, key isolation from the save, the test request, and input blocking.
+`src/ai-settings.js` draws a Preact and htm modal outside the game canvas, styled like the console. It is reachable from AI SETTINGS on the title menu and AI KEY on the pause menu. It collects endpoint, key, primary model and analysis-model list; SAVE calls `PM.ai.configure`, RESET calls `PM.ai.reset`, CLEAR KEY stores an empty key, and CLOSE returns to the caller. TEST KEY sends a tiny request with the values currently in the form, shows the HTTP status and latency, and does not save the configuration or touch the question cache. The key field is masked, with a SHOW toggle; a saved key is replaced only when the player types a new one. The modal reads `PM.ai.current()` and `PM.ai.status()` to show live state, key presence, bank and cache counts, cooldown and last error. It warns that the key is readable by anyone with the device or another script on the same GitHub Pages origin. Gameplay keys are ignored while it is open. The unit and end-to-end tests cover storage, the configured endpoint, key isolation from the save, the test request, and input blocking.
 
 ## Request, parsing and validation (Current)
 
@@ -132,6 +144,7 @@ The parser accepts a content value that is already an object. Otherwise it trims
   starter sets `result`. `func` needs a valid function name and up to four
   argument and expectation pairs.
 - The topic and tier must match the request when the request named them. A prefetch names topic and tier but no kind, because one batch carries all three kinds.
+- `story.chapterId`, `story.context` and `story.purpose` must match the trusted contract from `src/question-story.js`. A missing or altered contract is rejected before caching. This keeps generation tied to the current story and learning purpose.
 
 The id is kept when it is a safe string, otherwise generated from a hash of the prompt and code, then clipped to 80 characters. An invalid item is dropped and the rest of the batch stays valid. The prompt also asks for a `difficulty` from 0 to 1, and the selection prefers questions near `1 - target success` when a target is supplied.
 
@@ -139,12 +152,12 @@ The id is kept when it is a safe string, otherwise generated from a hash of the 
 
 Shape checks are necessary but not sufficient. `src/validation.js` runs generated questions before they can enter play:
 
-- A multiple-choice question's code runs through `PM.py.run` in a `stdout` mode, and the captured output must equal the selected option.
-- Each accepted fill answer runs with the blank substituted; at least one must execute, and when the prompt says "output is ...", the output must match.
+- A multiple-choice question needs four distinct options. Its code runs through `PM.py.runUntrusted` in a `stdout` mode, and the captured output must equal the selected option.
+- The fill prompt must name an expected output. Every accepted answer runs with the blank substituted and must produce it.
 - A code question runs its `solution` (the starter with the blank filled)
-  through `PM.py.run`; every test must pass.
+  through `PM.py.runUntrusted`; every test must pass.
 
-The Python harness in `src/py.js` and `public/py-worker.js` now supports `stdout` with `io.StringIO` and `contextlib.redirect_stdout`. A generated question is cached with `validated = false` and skipped by selection until validation succeeds; a failure removes it. The static `ai-bank.json` is marked validated at load. Validation needs Pyodide, so an offline session falls back to the built-in bank.
+The Python bridge uses a fresh isolated worker for every untrusted run. The worker returns stdout and actual values; trusted code compares them with the original tests after the run. `js` and `pyodide_js` are unregistered, and network, reply and dynamic-code channels are blocked. Generated starter code uses the same worker-only path. The static `ai-bank.json` is marked validated at load. Offline sessions fall back to the built-in bank.
 
 ## Fallback and failure modes (Current)
 
@@ -157,6 +170,9 @@ The Python harness in `src/py.js` and `public/py-worker.js` now supports `stdout
 | 429, 5xx, retired model or malformed JSON | The batch fails and `lastError` records the cause. |
 | Item fails `normalize` | The item is dropped; if none survives, the batch yields nothing. |
 | Item fails executable validation | The item is removed from the cache; the static bank answers. |
+| Fewer than two model ids or no consent | AI adaptation is disabled and sends nothing; algorithmic selection continues. |
+| Fewer than two valid analyses | No merge or generation occurs and the cache stays unchanged. |
+| AI-adaptive validation unavailable | No adaptive question enters the cache; the built-in bank answers. |
 | Batch slower than 900 ms | The battle uses the main bank; the batch may still fill the cache. |
 | Every AI candidate used | `PM.ai.get` returns null and `PM.challenges.get` answers. |
 
@@ -173,4 +189,4 @@ The app bundles no key. The full policy, including classroom handling, is in [PR
 
 ## Current state and gaps (Current)
 
-The request layer accepts any OpenAI-compatible endpoint, stores configuration, refuses to enable a non-local endpoint without a key, and validates generated questions through `src/validation.js`. Players can enter a key, endpoint and model from the settings modal. A build with no stored key has no live request and uses the static bank only; there is no development proxy. `tests/ai.test.js` covers the static bank and selection; `tests/validation.test.js` covers the executable gate; `e2e/ai-settings.spec.js` covers the modal and storage. A manual live run with the free Particle model cached one question of each kind; the live path is not part of the automated suite, because a free provider's latency and rate limits are outside the suite's control.
+The request layer accepts any OpenAI-compatible endpoint, stores configuration, refuses to enable a non-local endpoint without a key, and validates generated questions through `src/validation.js`. Players can enter a key, endpoint and model from the settings modal. A build with no stored key has no live request and uses the static bank only; there is no development proxy. `tests/ai.test.js` covers the static bank and ordinary selection. `tests/ai-adaptive.test.js` covers model configuration, grounded multi-model merge, redacted failures and validated generation. `tests/research-summary.test.js` covers anonymous aggregation and caps. `tests/validation.test.js` covers the executable gate. `e2e/adaptive-ai.spec.js` proves consent-only sends and two-step analysis/generation. `e2e/ai-settings.spec.js` covers modal storage and key isolation. A manual live run with the free Particle model cached one question of each kind; the live path is not part of the automated suite, because provider latency and rate limits are outside its control.

@@ -160,6 +160,40 @@ executable validator ran the starter with `____` still in it and rejected every
 generated code question. The prompt now requires `solution`, and the validator
 runs that completed program.
 
+## AI adaptation and privacy audit
+
+Two adaptation paths are explicit. Answers update saved Elo and BKT mastery for
+static selection. The optional AI path sends only a coarse anonymous summary
+after preview and consent, merges two valid model analyses, and generates one
+question through worker-backed executable validation. `ADAPT AI` distinguishes
+these questions from ordinary AI generation.
+
+The summary uses enum values, count and duration buckets, rounded estimates and
+a 4,096-byte cap. Raw xAPI events, participant/session ids, timestamps, answers,
+code, reflections and credentials stay out. Consent is required again for
+generation. Selection changes and deletion clear pending analysis, and stale
+completions are discarded.
+
+Generated Python uses `PM.py.runUntrusted`: main-thread execution is refused and
+each untrusted run gets a fresh worker. The worker returns stdout and actual
+values; trusted code compares them with the original expectations after the run.
+Pyodide receives an empty JavaScript global. Both JavaScript modules are
+unregistered. Network channels, `postMessage` and dynamic evaluation are
+disabled across the worker prototype chain. Browser regressions cover direct and
+inherited fetch, dynamic import, constructor access, harness poisoning, forged
+replies, `json.dumps` and frame tampering. Benign Python runs prove that the
+tests exercise the runtime. Multiple choice requires four distinct options; fill
+requires an expected output and every accepted answer must produce it. Cache
+collisions preserve the validated adaptive replacement, and local used-id and
+code history rejects duplicates without entering provider prompts.
+
+Every question has a story contract from the curriculum. Codex uses the exact
+lesson outcome; battles use the trainer or map. Both AI paths must preserve it.
+A saved key requires **I UNDERSTAND · CONTINUE** on every load before game or
+AI use. Full deletion removes the save, research log, AI configuration and sound
+preference after confirmation. It verifies all removals and reports any failure
+without claiming success.
+
 ## Adaptive and battle balance audit
 
 The pause card shows a green `ADAPT` line and the current target rate. The
@@ -171,7 +205,7 @@ enemies still used PUSH and BREAK. The fix:
 
 - `availableMoves(mon)` is shared by both sides.
 - TAP is open from the start, PUSH after badge 2, BREAK after badge 5.
-- Enemy damage has a grace factor: 0.65 before badge 2, 0.85 before badge 5,
+- Enemy damage has a grace factor: 0.55 before badge 2, 0.85 before badge 5,
   then 1.0.
 - `e2e/balance.spec.js` checks the player menu at 0, 2 and 5 badges.
 

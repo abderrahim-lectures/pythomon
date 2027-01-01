@@ -20,12 +20,9 @@ work sequence.
 Pythomon is a didactic serious game: it teaches Python through a complete RPG,
 with immediate feedback, learning by doing, tiered progression and badges. It
 aligns with Session 1 on active learning, error tolerance, contextualization
-and differentiation. It now has a first debriefing, visible gym goals, an
-Elo-based ZPD selection, a mastery view, a progress export and an AI settings
-modal. It still lacks a facilitator role, cooperation, BKT and a formal
-evaluation. The remaining sequence is a dedicated debrief screen and free-text
-reflection, then LLM variants with executable validation, then the evaluation
-study.
+and differentiation. It now has dedicated free-text debriefing, visible gym
+goals, Elo and BKT selection, optional cooperation and the Local Research Log.
+The formal evaluation remains planned.
 
 ## 1. Multicriteria positioning
 
@@ -40,7 +37,7 @@ Pythomon on each of them.
 | Degree of play | High: pixel-art RPG, exploration, narrative, combat, creature collection. |
 | Fidelity to reality | Low: Pokémon-style fiction. It is not a simulation. |
 | Context | Self-directed use. The game can be used in class, but it was not designed around a present teacher. |
-| Teacher role | Absent from the software. Ada is a narrative guide, not a teacher who observes, prompts or debriefs. |
+| Teacher role | Absent from the software. Ada is a narrative guide. No teacher observes, prompts or debriefs in the software. |
 
 **Conclusion from the grid.** Pythomon is a **didactic game with a serious
 intention**, with gamification elements (points, badges, levels). It borrows
@@ -59,18 +56,17 @@ the hybridity is intentional.
 | --- | --- | --- |
 | Games are a new idea | The game belongs to a long tradition; it claims no novelty. | Nothing to correct. |
 | Games are a pedagogical trick | Solving Python questions is the core of the battle. The game does not hide the learning. | State the learning objectives to the player. |
-| Games are mainly for children | The novice, apprentice and expert tiers address adults as well. | The Pokémon style can suggest the opposite; state the audience in the presentation. |
-| Gamification improves learning | Badges and XP do not carry the learning; the questions, feedback and explanations do. | An explicit debriefing. |
-| Games are solitary and competitive | Pythomon is single-player. | There is no cooperative dimension; this is a limit to acknowledge or address with a two-player mode. |
-| Games develop only procedural skills | The questions ask the player to predict, read, correct and write code. | Make that conceptual progression visible. |
-| Games are incompatible with assessment | The game uses formative assessment: immediate feedback, explanations, retry. | A progress view and a debriefing to turn traces into assessment. |
-| AI will replace teachers | AI is optional and generates questions. The teacher remains outside the game. | State explicitly that the game complements teaching. |
-| People learn better by playing | Not automatically. The game alone is not enough. | The debriefing, the most important point in Session 1. |
+| Games are mainly for children | The novice, apprentice and adept tiers address adults as well. | The Pokémon style can suggest the opposite; state the audience in the presentation. |
+| Gamification improves learning | Badges and XP do not carry the learning; the questions, feedback and explanations do. | Independent learning evaluation. |
+| Games are solitary and competitive | Hotseat co-op, versus, asynchronous challenges and experimental networked play are implemented. | Stronger-refereed online play remains planned. |
+| Games develop only procedural skills | The questions ask the player to predict, read, correct and write code. | Keep the conceptual progression visible in each story contract. |
+| Games are incompatible with assessment | The game uses formative assessment: immediate feedback, explanations, retry, progress views and debriefing. | Calibrate mastery estimates through the planned study. |
+| AI will replace teachers | AI is optional. Local Elo/BKT selection needs no provider, and the AI path requires consent. The teacher remains outside the game. | State explicitly that the game complements teaching. |
+| People learn better by playing | Not automatically. The game alone is not enough. | Evaluate learning with the planned protocol and keep the debriefing. |
 
 Myth 9 is the most important for what follows. Session 1 insists that
-debriefing is what anchors learning. Pythomon now has a first three-part
-debrief after each gym and the final boss; a dedicated screen and a free-text
-next step remain planned.
+debriefing anchors learning. Pythomon has a dedicated three-part debrief
+after each gym and Null. It includes a free-text next step stored in the save.
 
 ## 3. Theoretical anchors
 
@@ -80,7 +76,7 @@ Pythomon uses immediate rewards: XP, levels, badges, success sounds and
 correct/incorrect feedback. This is the behaviorist layer of the game. It works
 for short-term engagement. The risk is the overjustification effect: if badges
 become the goal, intrinsic motivation can fall. Rewards should remain markers
-of progress, not the purpose of the game.
+of progress. Problem solving should remain the purpose.
 
 ### Cognitivism
 
@@ -97,27 +93,27 @@ problems a context. This is the strongest dimension of the game.
 
 ### Socio-constructivism
 
-The zone of proximal development (ZPD) is present in the intention: novice,
-apprentice and expert tiers place questions above the player's supposed level.
-But the ZPD is approximated by the number of wins, not by a measure of mastery.
-Peer collaboration does not exist. NPCs (Ada, residents, trainers) act as
-guides, without real social interaction.
+The zone of proximal development (ZPD) guides the tiered questions and the
+70 to 85 percent predicted-success band. Elo and BKT estimate mastery per
+topic. The optional AI path proposes targets only from summary evidence and
+a current battle context. Hotseat co-op, versus and asynchronous challenges
+support peer activity. NPCs (Ada, residents, trainers) remain narrative guides.
 
 ### Flow
 
 Combat is where Flow can occur: clear objective, immediate feedback, increasing
-challenge. The challenge level is set by `battleTier()` from the win count.
-This is a first challenge/skill balance, but a coarse one: a player who wins
-three battles moves to "expert" even if their errors concentrate on one topic.
-The risk is anxiety on weak topics and boredom on mastered ones.
+challenge. `battleTier()` uses the chosen tier and badge progress. Apprentice
+starts at three badges and adept at eight. Static selection then uses Elo or BKT
+to prefer questions near the target band. These estimates still need calibration
+with learner data.
 
 ### Self-determination theory (Deci and Ryan)
 
 - **Autonomy**: starter choice, free exploration, voluntary practice from the
   menu. The game leaves real freedom of route.
 - **Competence**: levels, badges, feedback, explanations. Progress is visible.
-- **Relatedness**: the fiction and NPCs create a sense of belonging to the
-  world, but there is no real social dimension.
+- **Relatedness**: the fiction and NPCs create a sense of belonging. Hotseat
+  co-op, versus and asynchronous challenges add shared play.
 
 ### Overjustification effect
 
@@ -133,70 +129,57 @@ and to keep problem solving as the main source of satisfaction.
 | Exploration, towns, routes | `src/data.js` `MAPS`, `src/world.js` | Contextualization, situated learning |
 | Combat and questions | `src/battle.js`, `src/pc.js` | Active learning, formative assessment |
 | Feedback and explanation | `src/pc.js`, `src/ui.js` | Error tolerance, immediate feedback |
-| Novice, apprentice, expert tiers | `src/battle.js` `battleTier()` | Differentiation, ZPD |
+| Novice, apprentice, adept tiers | `src/battle.js` `battleTier()` | Differentiation, ZPD |
 | Badges, XP, levels | `src/main.js`, `src/battle.js` | Behaviorism, need for competence |
 | Starter choice, exploration | `src/data.js` `takeStarter` | Autonomy |
 | NPCs and narrative | `src/data.js` `PM.scripts` | Context, relatedness (weak) |
 | Question bank and retries | `src/challenges.js` | Formative assessment, differentiation |
-| Optional AI | `src/ai.js` | Personalization; AI remains a tool |
+| Optional AI | `src/ai.js`, `src/ai-adaptive.js` | Two paths: algorithmic selection and consented multi-model analysis; AI remains a tool |
 | Traces `pcSeen`, `battleSeen` | `src/main.js`, `src/pc.js` | Learning analytics (partial) |
 
 ## 5. Gaps and priorities
 
-### Priority 1: a debriefing
+### Priority 1: a debriefing — implemented
 
-Session 1 repeats that the game alone is not enough and that debriefing is
-crucial. Pythomon now has a first three-part version. The fuller proposal is a
-dedicated screen after each gym and after the final boss:
+A dedicated `src/debrief.js` screen follows each gym and Null. It shows the
+topics and score, the most frequent wrong kind and its explanation, and a
+free-text next step. The note is stored in the save and the Local Research Log.
+The screen uses answer traces and needs no provider.
 
-1. **What you learned**: the topics worked on and the skills used, based on the
-   questions asked.
-2. **The error that keeps returning**: the most frequent question or error
-   type, with the corresponding explanation.
-3. **What you will try next**: one free-text sentence from the player, stored in
-   the save.
+### Priority 2: explicit objectives — implemented
 
-The debriefing can be a `src/main.js` scene, drawn with `PM.ui`, fed by the
-existing traces. It does not require an adaptive model.
+Each gym shows its objective at the entrance and in the pause menu. The
+objective names the topic, target skill and an example. This answers myth 2
+(the game is not a trick) and myth 6 (the game develops concepts, not only
+gestures).
 
-### Priority 2: explicit objectives
+### Priority 3: ZPD and Flow adaptation — implemented
 
-`SYLLABUS.md` describes the stages, but the player does not see them. Proposal:
-show the gym objective at the entrance (topic, target skill, example) and repeat
-it in the pause menu. This answers myth 2 (the game is not a trick) and myth 6
-(the game develops concepts, not only gestures).
+Every answer records its question, topic, tier, kind, correctness, time and
+attempt. Elo and BKT estimate mastery per topic. Static selection prefers
+questions near the 70 to 85 percent predicted-success band. `battleTier()`
+uses the chosen tier and badge progress.
 
-### Priority 3: ZPD and Flow adaptation
+The optional AI path uses a coarse anonymous xAPI-like summary, two valid model
+analyses and separate consent for analysis and generation. Targets must match
+summary evidence and a current battle context. Generated code passes
+`PM.py.runUntrusted` before entering play. The static bank remains available
+when any provider or validation step fails.
 
-The current `battleTier()` uses the win count. Proposal: record every answer
-(question, topic, level, kind, correct/incorrect, time, attempt), estimate
-mastery per topic, then choose questions whose predicted success is close to
-70 to 85 percent. That is the ZPD band: hard enough to learn, feasible enough
-to avoid disengagement.
+Every question also has a story contract. `src/question-story.js` binds it to a
+chapter and learning purpose from the curriculum. Codex practice uses the exact
+lesson outcome. Battles use the current trainer or map. Ordinary and adaptive AI
+must return this contract unchanged. Missing or altered contracts are rejected
+before caching. These deterministic checks do not replace teacher review of
+semantic fit.
 
-Two models fit the game:
+### Priority 4: formative traces — implemented
 
-- **Elo per topic**: simple, interpretable, a few lines of JavaScript. Each
-  question has an estimated difficulty; each player has a level per topic; the
-  predicted success follows a logistic curve.
-- **Bayesian knowledge tracing (BKT)**: four parameters per skill (initial
-  mastery, learning rate, guess rate, slip rate). More interpretable
-  pedagogically, a little heavier to calibrate.
-
-For a course prototype, Elo is enough. BKT becomes useful when the game must
-display a mastery value per topic and a debriefing based on learning states.
-Both approaches are documented in the references below.
-
-The AI can then generate variants at a target difficulty, provided they are
-validated by the existing Python harness (`PM.py.run`) and the bank audit. The
-static bank remains the safety net.
-
-### Priority 4: formative traces
-
-The game already stores `pcSeen`, `battleSeen` and `battleCodes`. What is
-missing is a progress screen: mastery per topic, frequent errors, time spent,
-remaining questions. A JSON export would let a teacher prepare the class
-debriefing. This is the learning-analytics dimension of myth 7.
+The SKILLS and TEACH screens show mastery, accuracy and progress. The Local
+Research Log stores attempts, mistakes, timing, estimates, reflection,
+progression and collaboration. JSON, CSV and TXT exports support later analysis.
+Each question event also carries its story chapter and purpose. Response text
+stays out of exports by default.
 
 ### Priority 5: the teacher role
 
@@ -212,51 +195,37 @@ The game, the question bank, the dialogue and all documentation are in English.
 New strings, questions and documents stay in English. This is a project
 decision; no localization layer is needed.
 
-### Priority 7: cooperation
+### Priority 7: cooperation — implemented
 
-Session 1 values cooperation. Pythomon is single-player. A two-player mode (two
-players answer one question each, or split the battles) is possible, but it is
-outside the scope of Session 1. Treat it as an extension, not a prerequisite.
+Hotseat co-op alternates answers. Versus gives each player a party and turn.
+Asynchronous links reproduce a seeded challenge. Experimental networked versus
+uses browser-only P2P. Stronger-refereed online play remains a later extension.
 
-## 6. Implementation proposal
+## 6. Implementation record
 
-### Phase 1: debriefing and objectives
-
-- A debriefing screen after each gym, with the three questions above.
-- The gym objective shown at the entrance and in the pause menu.
-- No change to the adaptive model.
-- Files: `src/main.js`, `src/ui.js`, `src/data.js`, `README.md`.
-
-### Phase 2: adaptive model
-
-- Answer log: `{questionId, topic, tier, kind, correct, attempts, ms}`, bounded
-  in the save.
-- Elo per topic, or BKT if the debriefing must display mastery.
-- Question selection by proximity to the target success rate.
-- Progress view in the pause menu.
-- Files: `src/challenges.js`, `src/battle.js`, `src/pc.js`, `src/main.js`.
-
-### Phase 3: assisted generation and evaluation
-
-- LLM generation of variants at a target difficulty, validated by `PM.py.run`
-  and the bank audit.
-- Export of traces for the teacher.
-- Evaluation protocol: Python pre-test/post-test, Flow Short Scale, SDT
-  questionnaire (autonomy, competence, relatedness), trace analysis, debriefing
-  observation.
+- The dedicated debrief and visible gym objectives are implemented.
+- The bounded answer log, Elo/BKT estimates, band selection and progress views
+  are implemented.
+- Story contracts bind each question to its chapter and learning purpose.
+- Generated questions pass shape checks and `PM.py.runUntrusted` validation.
+- The Local Research Log provides JSON, CSV and TXT exports plus confirmed
+  research-only and full-data deletion.
+- The remaining evaluation uses Python pre/post tests, Flow Short Scale, an SDT
+  questionnaire, trace analysis and debriefing observation.
 
 ## 7. Limits
 
-- Single-player, with no real collaboration.
-- Fiction with low fidelity to reality; it is not a simulation.
+- Networked co-op is experimental; hotseat modes are the stable collaboration path.
+- Fiction has low fidelity to reality; it is not a simulation.
 - The teacher role is absent from the software.
-- The current adaptation is based on wins, not mastery.
+- Elo and BKT estimates need calibration with learner data.
 - AI is optional and does not replace pedagogical validation.
+- Story-contract checks enforce identity and purpose fields. Teacher review judges semantic quality.
 - The game and all documentation are in English.
 
-These limits do not disqualify the game. They define what to say in a course
-presentation: Pythomon is a hybrid didactic game, strong on active learning and
-feedback, incomplete on debriefing and fine-grained adaptation.
+These limits define the course presentation: Pythomon is a hybrid didactic game
+with active learning, feedback, debriefing and two adaptation paths. Its learning
+outcomes still need the planned study.
 
 ## 8. References
 

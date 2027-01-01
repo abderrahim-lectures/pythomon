@@ -7,6 +7,28 @@
   var input = null;
   var resolveFn = null;
 
+  function researchEvent(category, verb, data) {
+    if (!PM.research || typeof PM.research.record !== 'function') return null;
+    try { return PM.research.record(category, verb, data || {}); } catch (e) { return null; }
+  }
+
+  function researchActive() {
+    return PM.research && typeof PM.research.activeMs === 'function' ? PM.research.activeMs() : 0;
+  }
+
+  function researchElapsed() {
+    return (S.researchOffset || 0) + Math.max(0, researchActive() - S.researchStartActive);
+  }
+
+  D.rebaseResearch = function (preserve) {
+    if (!S) return;
+    var active = researchActive();
+    if (preserve) {
+      S.researchOffset = (S.researchOffset || 0) + Math.max(0, active - S.researchStartActive);
+    }
+    S.researchStartActive = active;
+  };
+
   D.active = false;
   D._promise = null;
 
@@ -65,6 +87,20 @@
   function close(save) {
     if (!S) return;
     var note = save ? String(S.text || '').trim().slice(0, 240) : '';
+    var origin = !save ? 'escape' : (note ? 'edited' : 'empty-save');
+    researchEvent('reflection', save ? 'saved' : 'skipped', {
+      object: { id: String(S.trainerId || 'reflection'), type: 'reflection' },
+      extensions: { topic: S.topic, origin: origin },
+      result: {
+        completion: origin === 'edited',
+        response: note,
+        extensions: {
+          origin: origin,
+          activeMs: researchElapsed(),
+          noteLength: origin === 'edited' ? note.length : 0
+        }
+      }
+    });
     if (!note) note = 'keep going';
     var list = PM.state && (PM.state.debriefs || (PM.state.debriefs = []));
     if (list) {
@@ -93,6 +129,13 @@
       wrongKind: info.wrongKind,
       text: ''
     };
+    S.researchStartActive = researchActive();
+    S.researchOffset = 0;
+    researchEvent('reflection', 'opened', {
+      object: { id: String(S.trainerId || 'reflection'), type: 'reflection' },
+      extensions: { topic: S.topic },
+      result: { completion: false }
+    });
     D.active = true;
     D._promise = new Promise(function (resolve) { resolveFn = resolve; });
     ensureInputValue();

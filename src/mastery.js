@@ -102,6 +102,11 @@
     if (TIERS.indexOf(event.tier) < 0 || KINDS.indexOf(event.kind) < 0) return null;
 
     var topic = event.topic;
+    var before = {
+      elo: rating(topic),
+      bkt: bktOf(topic),
+      prediction: predict(topic, { tier: event.tier, kind: event.kind })
+    };
     var p = 1 / (1 + Math.pow(10, (difficulty({ tier: event.tier, kind: event.kind }) - rating(topic)) / 400));
     var correct = !!event.correct;
     var m = st.mastery[topic];
@@ -111,6 +116,27 @@
     m.correct = Math.max(0, Math.floor(m.correct || 0)) + (correct ? 1 : 0);
     m.lastAt = Date.now();
     bktUpdate(topic, correct);
+    try {
+      if (PM.research && typeof PM.research.record === 'function') {
+        PM.research.record('mastery', 'estimate-updated', {
+        object: { id: event.questionId, type: 'estimate' },
+        extensions: { questionId: event.questionId, topic: topic, tier: event.tier, kind: event.kind, mode: mode() },
+        result: {
+          success: correct,
+          extensions: {
+            eloBefore: before.elo,
+            eloAfter: rating(topic),
+            bktBefore: before.bkt,
+            bktAfter: bktOf(topic),
+            predictionBefore: before.prediction,
+            predictionAfter: predict(topic, { tier: event.tier, kind: event.kind }),
+            attempts: event.attempts,
+            elapsedMs: event.ms
+          }
+        }
+        });
+      }
+    } catch (error) {}
 
     var entry = {
       questionId: String(event.questionId == null ? '' : event.questionId).slice(0, 80),
@@ -146,7 +172,34 @@
     var pool = band.length ? band : [{ question: best, distance: bestDistance }];
     pool.sort(function (a, b) { return a.distance - b.distance; });
     var top = pool.slice(0, Math.min(3, pool.length));
-    return PM.pick(top).question;
+    var chosen = PM.pick(top).question;
+    try {
+      if (PM.research && typeof PM.research.record === 'function') {
+        var selectionTopic = chosen.topic || topic;
+      var selectedPrediction = predict(selectionTopic, chosen);
+      PM.research.record('mastery', 'static-selection', {
+        object: { id: chosen.id, type: 'quiz' },
+        extensions: { questionId: chosen.id, topic: selectionTopic, tier: chosen.tier, kind: chosen.kind, mode: mode(), branch: 'static' },
+        result: {
+          completion: true,
+          extensions: {
+            prediction: selectedPrediction,
+            target: TARGET,
+            bandLow: LOW,
+            bandHigh: HIGH,
+            bandHit: selectedPrediction >= LOW && selectedPrediction <= HIGH,
+            distance: Math.abs(selectedPrediction - TARGET),
+            itemDifficulty: difficulty(chosen),
+            candidates: list.map(function (q) {
+              var p = predict(selectionTopic, q);
+              return { questionId: q.id, difficulty: difficulty(q), prediction: p, distance: Math.abs(p - TARGET) };
+            })
+          }
+        }
+        });
+      }
+    } catch (error) {}
+    return chosen;
   };
 
   M.summary = function () {

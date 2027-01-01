@@ -7,17 +7,17 @@
   var C = PM.challenges;
 
   function mc(topic, id, prompt, code, options, answer, explain) {
-    return { id: id, topic: topic, tier: 'novice', kind: 'mc', prompt: prompt,
-             code: code, options: options, answer: answer, explain: explain };
+    return PM.questionStory.bind({ id: id, topic: topic, tier: 'novice', kind: 'mc', prompt: prompt,
+             code: code, options: options, answer: answer, explain: explain });
   }
   function fill(topic, id, prompt, code, accept, explain) {
-    return { id: id, topic: topic, tier: 'novice', kind: 'fill', prompt: prompt,
-             code: code, accept: accept.map(String), explain: explain };
+    return PM.questionStory.bind({ id: id, topic: topic, tier: 'novice', kind: 'fill', prompt: prompt,
+             code: code, accept: accept.map(String), explain: explain });
   }
   function code(topic, id, prompt, starter, tests, explain, fn, mode) {
-    return { id: id, topic: topic, tier: 'novice', kind: 'code', prompt: prompt,
+    return PM.questionStory.bind({ id: id, topic: topic, tier: 'novice', kind: 'code', prompt: prompt,
              starter: starter, tests: tests, explain: explain,
-             fn: fn || null, mode: mode || 'expr' };
+             fn: fn || null, mode: mode || 'expr' });
   }
 
   C.basics = { novice: [

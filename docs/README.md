@@ -42,7 +42,8 @@ Every document in the set appears once. Paths are relative to this file.
 | [CURRICULUM.md](CURRICULUM.md) | Instructor, contributor | Current, Planned | The full Python track: 6 parts, 18 regions, 54 lessons, the slow difficulty ramp, the 45 to 60 hour journey and the capstone. |
 | [STORY.md](STORY.md) | Everyone | Current, Planned | *Pythomon: The Long Loop*: the story bible, 18 chapters, three endings and the scene budget. |
 | [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md) | Instructor, researcher | Current, Planned | Per-answer events, Elo and BKT mastery, 70 to 85 percent selection, MASTERY/TEACHER views, free-text debriefing, executable validation and the evaluation protocol. |
-| [TEACHER_LOG.md](TEACHER_LOG.md) | Instructor | Current | Session checklist, debrief script, observation sheet and how to read the progress export. |
+| [RESEARCH_LOG.md](RESEARCH_LOG.md) | Instructor, researcher, player | Current | Local xAPI-like event dictionary, playtime and pauses, selection estimates, heuristic indicators, anonymous JSON/CSV/TXT export and deletion. |
+| [TEACHER_LOG.md](TEACHER_LOG.md) | Instructor | Current | Session checklist, debrief script, observation sheet and how to read the Local Research Log. |
 | [EVALUATION.md](EVALUATION.md) | Researcher | Planned | Pre/post design, Flow and SDT measures, analytics, ethics and reporting for a first classroom study. |
 | [COURSE_CONTEXT.md](COURSE_CONTEXT.md) | Instructor, researcher | Current, Planned | The game's position in Session 1: multicriteria grid, nine myths, theoretical anchors and ranked pedagogical gaps. |
 | [SYLLABUS.md](SYLLABUS.md) | Instructor, question author | Reference | Python topic order (numbers, decisions, text, lists, dicts, classes), the sources for each stage and the question-design rationale. |

@@ -38,6 +38,18 @@
     };
   }
 
+  function recordLocalFight(msg) {
+    if (msg.type !== 'fight' || !PM.research || typeof PM.research.record !== 'function') return;
+    PM.research.record('collaboration', 'turn-completed', {
+      object: { id: msg.move || 'fight', type: 'turn' },
+      result: {
+        success: !!msg.correct,
+        completion: true,
+        extensions: { role: 'player' + (msg.side + 1), mode: 'network-versus', move: msg.move || null }
+      }
+    });
+  }
+
   function applyAction(msg) {
     if (!N.host || !N.state || N.state.over || !msg) return;
     var s = N.state;
@@ -47,7 +59,7 @@
     var foe = activeIn(s, 1 - side);
     if (msg.type === 'fight' && me && foe) {
       if (msg.correct) {
-        var result = PM.damage(me, foe, Number(msg.power) || 7);
+        var result = PM.damage(me, foe, Number(msg.power) || 9);
         foe.hp = Math.max(0, foe.hp - result.dmg);
         if (foe.hp <= 0) {
           var next = firstAliveIn(s, 1 - side);
@@ -79,17 +91,24 @@
     action.side = N.side;
     N.busy = true;
     if (N.host) {
+      var sequence = N.state && N.state.seq;
       applyAction(action);
+      if (N.state && N.state.seq !== sequence) recordLocalFight(action);
       N.busy = false;
     } else if (N._act) {
-      try { N._act.send(action); } catch (e) { N.error = String(e); }
+      try {
+        N._act.send(action);
+        recordLocalFight(action);
+      } catch (e) { N.error = String(e); }
       N.busy = false;
     }
   }
 
   async function pickChallenge(opponentMon, move) {
     var topic = PM.data.SPECIES[opponentMon.sp].type;
-    var chooser = PM.mastery ? function (list) { return PM.mastery.choose(list, topic); } : null;
+    var chooser = PM.mastery ? function (list, selectedTopic) {
+      return PM.mastery.choose(list, selectedTopic || topic);
+    } : null;
     return PM.challenges.get(topic, 'apprentice', move.kind, [], chooser);
   }
 

@@ -693,7 +693,7 @@
       if (saveGame()) { PM.audio.select(); PM.toast('GAME SAVED'); }
       else PM.toast(PM.world._suspendSave ? 'SAVE OFF IN DEBUG' : 'SAVE FAILED');
     } else if (choice === 'EXPORT') {
-      exportProgress();
+      openResearchDialog();
       return;
     } else if (choice === 'AI KEY') {
       await PM.aiSettings.open();
@@ -716,35 +716,46 @@
     }
   }
 
-  function exportProgress() {
-    if (!PM.state) { PM.toast('NO DATA'); return; }
-    var data = {
-      schemaVersion: 1,
-      generatedAt: new Date().toISOString(),
-      tier: PM.state.tier,
-      mastery: PM.state.mastery || {},
-      answerLog: PM.state.answerLog || [],
-      debriefs: PM.state.debriefs || [],
-      curriculum: {
-        seen: PM.state.codexSeen || [],
-        done: PM.state.codexDone || []
-      }
-    };
-    try {
-      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      var url = URL.createObjectURL(blob);
-      var link = document.createElement('a');
-      link.href = url;
-      link.download = 'pythomon-progress.json';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-      PM.toast('PROGRESS EXPORTED');
-    } catch (error) {
-      console.error('progress export failed', error);
-      PM.toast('EXPORT FAILED');
+  function openResearchDialog() {
+    if (!PM.researchUI) {
+      PM.toast('RESEARCH LOG UNAVAILABLE');
+      return Promise.resolve();
     }
+    return PM.researchUI.open();
+  }
+
+  function closeResearchSession(at) {
+    if (!PM.research || typeof PM.research.endSession !== 'function') return;
+    try { PM.research.endSession(at); } catch (e) {}
+  }
+
+  function bindResearchLifecycle() {
+    if (!PM.research || typeof PM.research.init !== 'function') return;
+    if (PM.research.__lifecycleBound) return;
+    PM.research.__lifecycleBound = true;
+    document.addEventListener('visibilitychange', function () {
+      var at = Date.now();
+      try {
+        if (document.visibilityState === 'hidden') PM.research.pause('hidden', at);
+        else if (document.visibilityState === 'visible') PM.research.resume('hidden', at);
+      } catch (e) {}
+    });
+    window.addEventListener('pagehide', function () {
+      var at = Date.now();
+      if (PM.pc && PM.pc.rebaseResearch) PM.pc.rebaseResearch(true);
+      if (PM.debrief && PM.debrief.rebaseResearch) PM.debrief.rebaseResearch(true);
+      try { PM.research.pause('hidden', at); } catch (e) {}
+      closeResearchSession(at);
+    });
+    window.addEventListener('pageshow', function (event) {
+      if (!event.persisted) return;
+      try { PM.research.startSession(Date.now()); } catch (e) {}
+      if (PM.pc && PM.pc.rebaseResearch) PM.pc.rebaseResearch(false);
+      if (PM.debrief && PM.debrief.rebaseResearch) PM.debrief.rebaseResearch(false);
+      if (PM.researchUI && PM.researchUI.active) {
+        try { PM.research.pause('research-dialog', Date.now()); } catch (e) {}
+      }
+    });
   }
 
   var TOPIC_LABELS = {
@@ -1125,7 +1136,8 @@
   function routeUIKeys() {
     var keys = ['up', 'down', 'left', 'right', 'a', 'b', 'start'];
     for (var i = 0; i < keys.length; i++) {
-      if (PM.input.pressed(keys[i])) PM.ui.key(keys[i]);
+      var count = PM.input.pressCount(keys[i]);
+      for (var j = 0; j < count; j++) PM.ui.key(keys[i]);
     }
   }
 
@@ -1142,6 +1154,11 @@
     if (battleNow) PM.tickBattle();
 
     if (PM.aiSettings && PM.aiSettings.active) {
+      PM.input.endFrame();
+      return;
+    }
+
+    if (PM.researchUI && PM.researchUI.active) {
       PM.input.endFrame();
       return;
     }
@@ -1173,7 +1190,9 @@
 
     if (teacherOpen) {
       if (PM.input.pressed('start')) {
-        exportProgress();
+        openResearchDialog();
+        PM.input.endFrame();
+        return;
       } else if (PM.input.pressed('right')) {
         teacherPage = Math.min(2, teacherPage + 1);
       } else if (PM.input.pressed('left')) {
@@ -1318,6 +1337,13 @@
   async function boot() {
     PM.bindInput();
     PM.bindTouch();
+    if (PM.research && typeof PM.research.init === 'function') {
+      PM.research.init();
+      if (typeof PM.research.startSession === 'function') {
+        PM.research.startSession(Date.now());
+      }
+      bindResearchLifecycle();
+    }
     resize();
     window.addEventListener('resize', resize);
     try {
@@ -1333,6 +1359,7 @@
     PM.state = null;
     drawLoading();
     if (PM.art.loadSprites) await PM.art.loadSprites();
+    if (PM.aiConfirmation) await PM.aiConfirmation.open();
     // debug entries used for screenshots and testing
     var q = new URLSearchParams(location.search);
     var dbg = q.get('debug');

@@ -105,9 +105,10 @@ window.PM = window.PM || {};
     _pressed: {},
     _released: {},
     any: false,
-    press: function (k) { this._pressed[k] = true; this.held[k] = true; this.any = true; },
+    press: function (k) { this._pressed[k] = (this._pressed[k] || 0) + 1; this.held[k] = true; this.any = true; },
     release: function (k) { this._released[k] = true; this.held[k] = false; },
     pressed: function (k) { return !!this._pressed[k]; },
+    pressCount: function (k) { return this._pressed[k] || 0; },
     down: function (k) { return !!this.held[k]; },
     endFrame: function () {
       this._pressed = {};
@@ -132,6 +133,8 @@ window.PM = window.PM || {};
 
   PM.bindInput = function () {
     window.addEventListener('keydown', function (e) {
+      if (PM.researchUI && PM.researchUI.active) return;
+      if (PM.aiConfirmation && PM.aiConfirmation.active) return;
       if (PM.pc && PM.pc.active) return;
       if (PM.aiSettings && PM.aiSettings.active) return;
       if (PM.debrief && PM.debrief.active) return;
@@ -144,6 +147,8 @@ window.PM = window.PM || {};
       PM.input.press(k);
     });
     window.addEventListener('keyup', function (e) {
+      if (PM.researchUI && PM.researchUI.active) return;
+      if (PM.aiConfirmation && PM.aiConfirmation.active) return;
       var k = KEY[e.code];
       if (!k) return;
       e.preventDefault();

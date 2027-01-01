@@ -313,7 +313,7 @@ Three commitments shape the product.
   questions live in tables; logic modules read those tables and keep no private
   copies. A new question or route is an edit to data, and the bank audit can
   check every entry.
-\item The question is the move. FIGHT offers TAP (multiple choice, power 7),
+\item The question is the move. FIGHT offers TAP (multiple choice, power 9),
   PUSH (fill in the blank, power 12) and BREAK (code, power 19), opened in that
   order by the curriculum; the enemy uses the same gate. A correct
   answer deals damage; a wrong answer that the player continues past costs the
@@ -492,8 +492,7 @@ question does not. The static bank answers on every failure.
 
 The game saves automatically after battles, gifts, gym wins and flag changes.
 SAVE writes immediately. The save lives under \code{pythomon.save.v1} in this
-browser profile; clearing site data deletes it. EXPORT writes a JSON progress
-file with the mastery map, answer log and debrief notes, without the key.
+browser profile; clearing site data deletes it. EXPORT opens the Local Research Log. It downloads selected sessions as JSON, CSV or TXT. The key and response text stay out by default.
 
 \section{Multiplayer and endings \current}\label{sec:guide-endings}
 
@@ -884,14 +883,8 @@ the first version.
 
 \subsection{Analytics and Teacher Tools \current}\label{sec:roadmap-analytics}
 
-Done: MASTERY shows per-topic Elo or BKT and accuracy, TEACHER shows the player
-summary and per-topic rows, and EXPORT writes a versioned JSON file with the
-mastery map, answer log and debrief notes. A printable teacher logbook and a
-pause note that the game is played with support are planned.
-Acceptance: the export carries a schema version, per-topic summaries and
-events; it contains no key or credential; the logbook lists objectives, a
-suggested debriefing and limits; the pause note says the game complements the
-teacher. Dependencies: adaptive learning and debriefing.
+Done: SKILLS shows per-topic Elo or BKT and accuracy. TEACHER shows the player summary and per-topic rows. EXPORT opens the Local Research Log with JSON, CSV and TXT downloads. Users select sessions, categories and whether to include response text. A pause note about teacher support is planned.
+Acceptance: the export carries a schema version, sessions and events. It contains no key or credential. The logbook lists objectives, a suggested debriefing and limits. The pause note says the game complements the teacher. Dependencies: adaptive learning and debriefing.
 
 \subsection{Multiplayer \partialwork}\label{sec:roadmap-multiplayer}
 
@@ -1551,10 +1544,10 @@ error that keeps returning, and a free-text next step stored in the save.
 An LLM can write variants at a target difficulty for a chosen topic and tier.
 The prompt asks for a difficulty from 0 to 1, and selection prefers the closest
 to the target band. The acceptance rule is executable in \file{src/validation.js}:
-code questions pass their tests through \code{PM.py.run}; a multiple-choice
-question's code runs in a new \code{stdout} mode and must print the correct
-option; each accepted fill answer runs and, when the prompt names an output,
-must produce it. The shape checks in \file{src/ai.js} are necessary and
+generated questions pass their tests through \code{PM.py.runUntrusted}.
+Multiple choice needs four distinct options and matching stdout. Fill needs an
+expected prompt output, and every accepted answer must produce it. Each
+untrusted run uses a fresh worker and trusted code compares the results. The shape checks in \file{src/ai.js} are necessary and
 insufficient, because a well-formed question can still expect the wrong output.
 Generated questions are marked unvalidated, skipped until they pass, and removed
 when they fail; the static bank answers. Work on estimating difficulty from text
@@ -1572,9 +1565,8 @@ and \bkt{} are noisy with few events.
 LLM questions vary in quality, and executable validation checks behavior rather
 than pedagogy or tone, so a teacher should review them.
 
-Nothing beyond \Cref{sec:adaptive-current} is implemented. The band is a
-hypothesis that \Cref{ch:evaluation} would test. Each change needs tests before
-it is called done.
+The band remains a hypothesis that \Cref{ch:evaluation} would test. Live-provider
+checks and the learning study remain planned.
 
 \chapter{Evaluation}\label{ch:evaluation}
 
@@ -2186,7 +2178,7 @@ falls back to the newest unlocked topic at the same tier.
 \code{PM.data.TYPES} defines five types with strong and weak links;
 \code{effect} returns 2, 0.5 or 1. \code{SPECIES} holds 16 species with base
 stats and evolution data. \code{movesFor} returns TAP, PUSH and BREAK with
-powers 7, 12 and 19. \code{trainers} holds 18 records: four rivals, eight
+powers 9, 12 and 19. \code{trainers} holds 18 records: four rivals, eight
 leaders, five grunts and Null. \code{MAPS} holds 27 maps and \code{PM.scripts}
 holds 37 story scripts.
 
@@ -2447,10 +2439,10 @@ trainer; a cancelled menu returns \code{false}, so no enemy turn follows.
 \section[Moves and the question]{Moves and the question \current}\label{sec:battle-moves}
 
 \code{movesFor} returns three moves from the creature's type: TAP asks a
-multiple-choice question at power 7, PUSH asks a fill question at power 12 and
+multiple-choice question at power 9, PUSH asks a fill question at power 12 and
 BREAK asks a code question at power 19. The curriculum opens TAP at the start,
 PUSH after the second badge and BREAK after the fifth; the enemy uses the same
-gate, so both sides have the same attacks. Enemy damage is reduced to 65 percent
+gate, so both sides have the same attacks. Enemy damage is reduced to 55 percent
 before two badges and 85 percent before five. \code{pickChallenge} asks
 \code{PM.ai.get}, waits at most 900 ms, then falls back to
 \code{PM.challenges.get}; the screen is \code{PM.pc.open}.
@@ -2526,9 +2518,8 @@ success between 70 and 85 percent \current; the band is the project's \zpd{}
 \chapter{Python Execution}\label{ch:python}
 
 \begin{statusbox}
-\textbf{Current.} The worker protocol, harness, timeouts, fallback and status
-values describe the shipped bridge. \textbf{Decision.} Code questions run in
-a worker whenever one can be created; the main thread is the fallback.
+\textbf{Current.} Local and bank code can use the main-thread fallback.
+Generated questions and generated starter code require fresh isolated workers.
 \end{statusbox}
 
 Only code answers execute Python; multiple choice and fill are graded in
@@ -2543,8 +2534,16 @@ Requests carry \code{type: 'run'}, an \code{id} and a \code{payload}; the
 worker answers with the same id and posts \code{type: 'ready'} once after
 Pyodide loads.
 \code{P._seq} supplies ids and \code{P._pending} maps an id to its resolver,
-timer and worker. One worker is reused. \code{P.status} is \code{idle},
-\code{worker}, \code{main}, \code{timeout} or \code{error}.
+timer and worker. One worker is reused for local and bank code. \code{P.status}
+is \code{idle}, \code{worker}, \code{main}, \code{timeout} or \code{error}.
+
+Generated questions and generated starter code use \code{PM.py.runUntrusted}.
+Each request gets a fresh worker, a random nonce and a sanitized payload without
+expected answers. The worker unregisters \code{js} and \code{pyodide_js},
+disables network, reply and dynamic-code channels, and returns stdout or actual
+values. The main thread compares those values with the original expectations
+and terminates the worker. Forged messages and later interpreter poisoning
+cannot change the result.
 
 \section[The harness]{The harness \current}\label{sec:python-harness}
 
@@ -2622,7 +2621,7 @@ Every battle move asks a Python question from the static bank in \Cref{ch:testin
 
 \code{PM.ai} exposes configuration, selection and status calls. \code{configure} and \code{reset} store or remove the record; \code{prefetch} starts or joins one batch per topic and tier; \code{get} picks a question and waits at most 900\,ms. The prompt asks for one question of each kind in plain JSON; a batch is normalized, deduplicated and cached up to 40 questions, and selection filters by topic, tier and kind while skipping used ids and \code{battleCodes}.
 
-\file{src/battle.js} prefetches at battle start. A move asks for \code{mc}, \code{fill} or \code{code}, and \code{pickChallenge} awaits \code{PM.ai.get}; a null answer falls through to \code{PM.challenges.get}. Multiple choice and fill are graded in JavaScript, code through \code{PM.py.run}. \code{PM.pc.open} returns \code{null}, \code{false} or \code{true} for cancel, continued wrong and correct; a missing question also resolves to \code{null}. Used ids and code bodies are recorded after an answer, bounded at 400.
+\file{src/battle.js} prefetches at battle start. A move asks for \code{mc}, \code{fill} or \code{code}, and \code{pickChallenge} awaits \code{PM.ai.get}; a null answer falls through to \code{PM.challenges.get}. Multiple choice and fill are graded in JavaScript. Local and bank code uses \code{PM.py.run}; generated code uses \code{PM.py.runUntrusted}. \code{PM.pc.open} returns \code{null}, \code{false} or \code{true} for cancel, continued wrong and correct; a missing question also resolves to \code{null}. Used ids and code bodies are recorded after an answer, bounded at 400.
 
 \begin{figure}[htbp]
 \centering
@@ -2727,6 +2726,68 @@ The debug fixtures create a throwaway state and set \code{PM.world._suspendSave}
 
 A write failure is silent on autosave, visible as \code{SAVE FAILED} on the manual path, and blocks EXIT. Malformed JSON makes \code{read} return \code{null}; a missing state makes \code{loadGame} return false; a corrupt field is replaced or dropped; an unwalkable spot moves nearby or across the map; an invalid gym leader clears the gym; an invalid return point takes the default. The old save stays in storage, and the next successful save replaces it.
 
+\chapter{Local Research Log}\label{ch:research-log}
+
+The Local Research Log stores learning events in the browser. No server receives them. Users choose when to download an export.
+
+\begin{statusbox}
+\current{} Local statements, session timing, JSON, CSV and TXT exports work without a backend.\\
+\current{} Response text is excluded by default. Deletion needs a second confirmation.
+\end{statusbox}
+
+\section[Statement store]{The statement store \current}\label{sec:research-store}
+
+The store uses \code{pythomon.research.v1}. It is separate from the game save. Statements follow the xAPI model: actor, verb, object, timestamp, result and context \cite{xapi-data}. The actor account contains a random participant id. Context registration contains the session id. Player names and AI configuration are excluded.
+
+The store holds 2,000 events and 50 sessions. Each response, response copy and execution string holds at most 4,000 characters. Evictions increment \code{droppedEvents}. A storage failure uses memory instead. The dialog and exports report that limit.
+
+\section[Event definitions]{Event definitions \current}\label{sec:research-events}
+
+Hou and colleagues define correct and incorrect submissions, hint and solution access, and timestamped event sequences \cite{hou2025}. Pythomon records those applicable actions. Feedback after a response is not a learner's hint request.
+
+\begin{longtable}{@{}p{0.17\textwidth}p{0.35\textwidth}p{0.39\textwidth}@{}}
+\toprule
+Category & Verbs & Main details \\
+\midrule
+Session & \code{session-started}, \code{session-ended}, \code{paused}, \code{resumed} & Start, end, active time, paused time and independent reasons. \\
+Question & \code{shown}, \code{response-submitted}, \code{retry}, \code{cancelled}, \code{completed} & Attempts, mistakes, selected option, response text, execution and durations. \\
+Feedback & \code{shown} & Correctness, explanation, code results and retry offer. \\
+Mastery & \code{static-selection}, \code{ai-selection}, \code{estimate-updated} & Prediction, band hit, ranking distance and Elo/BKT before and after. \\
+Reflection & \code{opened}, \code{saved}, \code{skipped} & Edited text, empty Save and Escape, with origin and active time. \\
+Progression & \code{lesson-seen}, \code{lesson-completed} & Lesson, badges, formats, target rate and totals. \\
+Collaboration & \code{turn-completed} & Anonymous role, mode, move, result and damage. \\
+System & \code{export.previewed}, \code{export.downloaded}, \code{data.deleted} & Export and deletion audit actions. \\
+\bottomrule
+\end{longtable}
+
+A correct answer does not establish the intended reasoning procedure. Attempt history and execution details support later reasoning analysis. They do not supply that analysis by themselves.
+
+\section[Timing and indicators]{Timing and indicators \current}\label{sec:research-timing}
+
+Wall timestamps and elapsed milliseconds use wall time. Active milliseconds exclude pauses. Pause reasons are independent. A hidden tab and an open research dialog can pause together. Session time resumes only after both reasons end. Pagehide closes the session. A back-forward cache restore starts a fresh one. Open questions and reflections keep their earlier active segment. A new session created while the dialog is open keeps its pause. After a crash, recovery ends the old session at its last recorded action. Offline time does not count as active time.
+
+Four heuristics flag repeated failed submissions, rapid failed submissions, continuous pauses and abandonment. Completion, estimate, reflection and system events do not count as submissions. The indicators are labelled possible frustration indicators. They are not emotion measurements. Feelings need self-report instruments, such as the Flow Short Scale \cite{rheinberg2003} or the need satisfaction and frustration scale \cite{chen2015}.
+
+\section[Export and deletion]{Export and deletion \current}\label{sec:research-export}
+
+EXPORT and teacher START open the research dialog. Users choose JSON, CSV or readable TXT. They select sessions and nine event categories. Response text is off by default. The preview is the exact downloaded text. Code-test outputs and execution errors require the response-text option. They can contain learner-entered text. Default exports keep only test counts.
+
+CSV escapes text and prefixes formula-leading cells with a single quote. Its details cell holds structured event data as JSON. Separate columns report elapsed, active and paused durations. Research-only deletion preserves the save, AI settings and unrelated storage. A failed write shows an error and keeps the log.
+
+\section[Story contracts and AI adaptation]{Story contracts and AI adaptation \current}\label{sec:research-story}
+
+Every question has a trusted story contract from \file{src/question-story.js}: chapter, context and learning purpose. Codex practice uses the exact lesson outcome. Battles use the current trainer or map. Mixed encounters take purpose from the question topic. Ordinary and adaptive AI must return the contract unchanged. Cache selection requires the same contract again, so a question cannot move to another chapter and be relabelled.
+
+The optional AI path shows the exact anonymous summary before analysis. It also shows the exact generation user prompt before generation. Local used ids and code bodies only reject duplicates and never enter the adaptive prompt. Targets must match summary evidence and a current battle context. At least two valid analyses are required. Validated adaptive questions take priority in that exact context. Aggregation reduces identifiability but cannot guarantee anonymity.
+
+A saved AI key requires I UNDERSTAND · CONTINUE on every load. Game startup and all provider calls wait for that click. The warning recommends a dedicated low-limit key instead of a production key.
+
+\section[Full local-data deletion]{Full local-data deletion \current}\label{sec:research-delete-all}
+
+Full deletion is separate from research-only deletion. It removes the game save, research log, AI configuration and sound preference after explicit confirmation. It also clears the app-scoped Trystero identity and rotates the research participant id. Other projects on the origin stay unchanged. Every removal and the identity reset must succeed before the title resets. Removed keys also reset their in-memory state. Failed keys remain available for retry and produce a \code{Delete incomplete} error. Pause and page-hide cannot recreate a log with the old participant id.
+
+Generated questions and generated starter code use fresh isolated workers through \code{PM.py.runUntrusted}. The worker returns only stdout and actual values. Trusted code compares them with the original expectations after the run. JavaScript modules are unregistered, and network, reply and dynamic-code channels are blocked. Main-thread execution is refused.
+
 \chapter{Rendering and Art}\label{ch:rendering}
 
 Pythomon draws its world on a 160 by 144 canvas. Tiles, people and creatures are painted from code, with optional image layers on top. This chapter covers the screen, the painted art, the layer order, the UI frame, the CSS scaling and the art licences.
@@ -2763,20 +2824,20 @@ The code is MIT. Creature sprites come from PMDCollab/SpriteCollab under CC BY-N
 Pythomon has two suites. Vitest runs in Node over the data, selection, dialogue and AI logic; Playwright drives Chromium against the Vite server through the debug fixtures. This chapter covers the commands, what each layer proves, the two known blind spots, the coverage expectations and the planned additions.
 
 \begin{statusbox}
-\current{} Vitest and Playwright run today: 44 unit tests in eight files, 30 browser tests across the specs, plus two opt-in two-peer network tests.\\
+\current{} Vitest and Playwright run today: 153 unit tests in 22 files and 67 browser passes in 19 specs, with two opt-in public-network tests skipped.\\
 \current{} AI settings, adaptive and BKT, debriefing, challenge, hotseat, versus and validation tests. \planned{} Coverage reporting and a pixel baseline.\\
 \decision{} New pure logic targets 80 percent line coverage once a coverage command exists; browser-only behaviour is tested in Playwright.
 \end{statusbox}
 
 \section[Commands and Vitest]{Commands and the Vitest suite \current}\label{sec:test-commands}
 
-\code{npm test} runs Vitest once and \code{npm run test:watch} keeps it running. \code{npm run test:e2e} runs Playwright, whose config starts Vite on port 4173 with \code{./e2e}, a 30-second timeout and full parallelism. \code{npx playwright install chromium} installs the browser, and \code{npm run generate:bank} validates \file{src/ai-bank.json}. Vitest uses the Node environment over \code{tests/**/*.test.js}.
+\code{npm test} runs Vitest once and \code{npm run test:watch} keeps it running. \code{npm run test:e2e} runs Playwright with one worker to bound Pyodide startup load. The config starts Vite on port 4173 with \code{./e2e} and a 30-second timeout. \code{npx playwright install chromium} installs the browser, and \code{npm run generate:bank} validates \file{src/ai-bank.json}. Vitest uses the Node environment over \code{tests/**/*.test.js}.
 
-The suite has 27 tests in five files, each stubbing \code{PM} and sometimes \code{document} and importing the browser module for its side effects. \file{tests/challenges.test.js} covers selection fallbacks, unique ids and prompts, the question shapes and the CPython audit. \file{tests/ai.test.js} covers static fallback, the used-id and code filters, status, prefetch and cached selection. \file{tests/maps.test.js} covers map rectangles, known tiles, walkable warps and doors, gates, objects, scripts and trainers. \file{tests/ui.test.js} covers empty and blank \code{say} calls. \file{tests/dialogue.test.js} covers the no-repeat rule for trainer and leader lines.
+The suite has 153 tests in 22 files. It covers the static banks, selection, maps, dialogue, mastery, research events and exports, anonymous summaries, AI requests and adaptation, story contracts, worker validation and save recovery. Every bank question has a chapter and learning purpose. AI drift, cross-chapter cache reuse and altered story contracts are rejected. \code{docs/TESTING.md} owns the current receipts.
 
 \section[Playwright and fixtures]{Playwright and debug fixtures \current}\label{sec:test-playwright}
 
-The browser suite has 39 tests. It uses \code{window.PM}, the fixtures and fixed waits. The game spec covers boot and movement; the seventeen gyms in badge order and their gates; warps landing on walkable tiles; outdoor connectivity; the home gift; a malformed save and a save inside a wall; a gift that survives a save; the canvas fitting without sideways scroll; the Source after Null; and shuffled options that still grade. The mobile spec checks the hints and a 320-pixel phone with no clipping and a canvas at least 240 pixels wide.
+The browser suite has 69 tests, with 67 passes and two opt-in public-network skips. It uses \code{window.PM}, fixtures and fixed waits. It covers boot, movement, gyms, gates, saves, the Codex, debriefing, multiplayer, research export, full deletion, startup confirmation, AI adaptation and worker attacks. The mobile spec checks hints and a 320-pixel phone with no clipping and a canvas at least 240 pixels wide.
 
 \code{boot()} reads a \code{?debug=} query and builds a throwaway state for one screen. The queries cover the world (with map, tile and a Lv8 Zeroling), battle (with a win count, species and level), title, tier, name, intro, pause (two pythomon, badge 1 and items), the challenge screen (by id or by topic and tier) and the ending. The world, battle, pause, PC and ending fixtures set \code{PM.world._suspendSave}; the other four never touch the save. Fixtures ship in production, so a query string is a test convenience, not a security boundary.
 
@@ -2792,14 +2853,14 @@ There is no coverage reporter and no threshold, so a passing run says nothing ab
 
 The AI settings tests cover a \code{pythomon.ai.v1} round-trip, malformed JSON, reset, an editable model, a mocked \code{fetch} that sees the URL and bearer header, a 429 and a network failure that set the cooldown, a 45-second abort, and a key that never reaches the save, logs or errors; keyboard and focus are checked in DOM or Playwright.
 
-The adaptive tests will write one event, \code{{questionId, topic, tier, kind, correct, attempts, ms}}, for correct, wrong-continued and wrong-retried answers and nothing for a cancel, with a bounded log that survives \code{cleanState}. Elo will stay in [0,1], an upset will move more and topics will stay independent; the BKT parameters will stay in bounds and the posterior will update. Selection will prefer 70 to 85 percent predicted success and will be seed-reproducible. The debriefing tests will cover mastery change, the most frequent error and the next-step sentence.
+The adaptive tests write one event, \code{{questionId, topic, tier, kind, correct, attempts, ms}}, for each non-cancel result. Elo stays in bounds and topics stay independent. BKT parameters stay in bounds and the posterior updates. Selection prefers 70 to 85 percent predicted success. The debriefing tests cover recurring errors and the next-step sentence.
 
-The multiplayer tests will cover same-seed streams, divergence under different seeds, no \code{Math.random} in gameplay, hotseat order, reducer rejection of a stale sequence, masked questions, an async token and a mocked adapter. A title visual regression will compare the game canvas at a fixed viewport, with a phone and a finale baseline.
+The multiplayer tests cover same-seed streams, divergence, hotseat order, async links and local research turns. Public-network tests remain opt-in. A title visual regression and full Trystero stress run remain planned.
 
-The knowledge-tracing checks will follow long work on Bayesian and neural models of student knowledge \cite{corbett1995,piech2015}; the tests will pin the posterior update and the parameter bounds, because a mastery label that drifts without a failing test would be worse than no label.
+The knowledge-tracing checks follow long work on Bayesian and neural models of student knowledge \cite{corbett1995,piech2015}. The tests pin the posterior update and parameter bounds. Calibration with learner data remains planned.
 
 \begin{notebox}
-\file{docs/AI.md} records that the recent edits to \file{src/ai.js} had no test run behind them, while \file{docs/TESTING.md} lists \code{tests/ai.test.js} among the passing files. Treat the AI client as unverified until the suite is run on the current tree.
+The final run passed 153 unit tests and 67 browser tests. The two public-network tests were skipped. The build transformed 79 modules. No live AI provider was called; mocked providers and real worker attacks provide the receipts.
 \end{notebox}
 
 \chapter{Refactoring Plan}\label{ch:refactor}
@@ -3027,7 +3088,7 @@ two-peer test is opt-in with \code{ROOM_TEST=1}. Networked versus is also
 current and experimental: the host owns party HP, turn and winner; each side
 picks and grades its own question and sends the action to the host. The test is
 opt-in with \code{NETBATTLE_TEST=1}. Stronger refereeing with masked questions
-and a server-side Python runner is planned. STUN covers many networks; symmetric NAT and
+and host-side browser Python execution is planned. STUN covers many networks; symmetric NAT and
 VPNs need TURN, a server with bandwidth cost and different address exposure.
 
 \section{Authoritative rooms with PartyKit or Colyseus \planned}\label{sec:multiplayer-server}
@@ -3072,7 +3133,7 @@ Message & Direction & Payload & Host check \\
 \end{table}
 
 The host rejects the wrong turn, wrong player, stale sequence or duplicate. A
-code answer runs through \code{PM.py.run}; clients never apply damage or
+code answer runs through \code{PM.py.runUntrusted}; clients never apply damage or
 choose the next question. A deadline would pass a stalled turn while
 preserving the challenge-skill balance that flow describes
 \cite{csikszentmihalyi1990}. Host authority is software trust: the host can
@@ -3375,9 +3436,9 @@ explanations and AI output become pixels; a canvas string cannot open a tag or
 run markup. The source has no \code{innerHTML}, \code{insertAdjacentHTML},
 \code{document.write} or \code{eval}.
 
-The planned Preact with htm settings modal adds a DOM layer. It must render
+The current Preact with htm settings modal adds a DOM layer. It renders
 endpoint, key and model as text nodes, never through
-\code{dangerouslySetInnerHTML}, and validate stored and fetched data with a
+\code{dangerouslySetInnerHTML}, and validates stored and fetched data with a
 schema. A Content Security Policy is planned, carried in a
 \code{<meta http-equiv>} tag. AI output is untrusted. \code{normalize()}
 rejects unknown kinds, topics and tiers, caps text lengths, requires four
@@ -3388,15 +3449,15 @@ a teacher should review generated questions.
 
 \section{Python execution \current}\label{sec:security-python}
 
-Player answers normally run in a Web Worker through Pyodide. The worker calls
-\code{exec(compile(...))} inside \file{public/py-worker.js}. Its own global
-scope and no DOM access limit what submitted code can change on the page. If a
-worker cannot start, \file{src/py.js} runs the same harness on the main
-thread, where submitted code can reach the page; treat all question code as
-untrusted. The worker is not a security boundary against network access or
-resource exhaustion. Generated-question validation is current: \file{src/validation.js}
-runs code, multiple-choice and fill items through \code{PM.py.run} before they
-can enter play; invalid items are removed and the static bank answers.
+Local and bank answers normally run in a Web Worker through Pyodide. If a
+worker cannot start, \file{src/py.js} uses the main-thread fallback, where
+submitted code can reach the page. Generated questions and starter code use
+fresh isolated workers through \code{PM.py.runUntrusted}. The worker returns
+stdout and actual values; trusted code compares them with the original tests
+after the run. JavaScript modules are unregistered, and network, reply and
+dynamic-code channels are blocked. Main-thread execution is refused. Worker
+timeouts limit loops, but memory and startup cost remain. Invalid items are
+removed and the static bank answers.
 
 \section{Third-party assets and licences \current}\label{sec:security-assets}
 
@@ -3449,7 +3510,7 @@ Browser extension or shared device
   & Warnings; a key limit caps loss & Use a limited key; clear site data \\
 Hostile AI output
   & \code{normalize()} allowlists and caps; cooldown; static bank
-  & Zod schema; \code{PM.py.run} and bank audit gate \\
+  & Zod schema; \code{PM.py.runUntrusted} and bank audit gate \\
 Supply-chain compromise
   & Lockfile; few runtime dependencies; Pyodide pinned to 0.26.4
   & Review upgrades; consider SRI \\
@@ -3824,7 +3885,7 @@ audit changed three things:
 \begin{itemize}[leftmargin=*]
 \item \code{availableMoves(mon)} is shared by both sides.
 \item TAP opens at the start, PUSH after badge 2, BREAK after badge 5.
-\item Enemy damage is multiplied by 0.65 before badge 2, 0.85 before badge 5,
+\item Enemy damage is multiplied by 0.55 before badge 2, 0.85 before badge 5,
   then 1.0.
 \end{itemize}
 
@@ -4384,6 +4445,28 @@ Yan, H., Morland, R., Lin, F. O., Kinshuk, and Ives, C. (2025). Simulating a
 ZPD-based knowledge tracing model for enhanced adaptive practicing. In
 \emph{2025 IEEE Smart World Congress}, 371--377.
 \url{https://doi.org/10.1109/SWC65939.2025.00079}
+
+\bibitem{hou2025}
+Hou, C., Kuhlmann, S. L., Greene, J. A., Bernacki, M. L., and Hogan, K. A. (2025).
+Process mining measures students' help-seeking transitions when completing
+assignments in an online learning and assessment platform. \emph{Metacognition
+and Learning}, 20, 40. Materials and measures; Data preprocessing; Discussion;
+Practical contribution. \url{https://doi.org/10.1007/s11409-025-09442-0}
+
+\bibitem{xapi-data}
+Advanced Distributed Learning. xAPI Data. Sections 2.2 and 2.4: Statement
+fields, actor, verb, object, result, duration, context, registration and
+timestamp. \url{https://github.com/adlnet/xAPI-Spec/blob/master/xAPI-Data.md}
+
+\bibitem{rheinberg2003}
+Rheinberg, F., Vollmeyer, R., and Engeser, S. (2003). Die Erfassung des
+Flow-Erlebens. Section 4.1, p. 9. \url{https://doi.org/10.23668/psycharchives.8590}
+
+\bibitem{chen2015}
+Chen, B., et al. (2015). Basic psychological need satisfaction, need
+frustration, and need strength across four cultures. \emph{Motivation and
+Emotion}, 39, 216--236. Scale development and validation, pp. 225--227.
+\url{https://doi.org/10.1007/s11031-014-9450-1}
 
 \end{thebibliography}
 
