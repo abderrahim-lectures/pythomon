@@ -320,7 +320,7 @@
       PM.textCenter('PRESS  START', 80, 127, '#0a1611');
       PM.textCenter('PRESS  START', 79, 126, '#f8f0cf');
     }
-    PM.text('v1.0', 4, 134, 'rgba(248,240,207,0.5)');
+    PM.text('v1.1', 4, 134, 'rgba(248,240,207,0.5)');
     PM.text('PYTHON', 110, 134, 'rgba(248,240,207,0.5)');
   }
 
