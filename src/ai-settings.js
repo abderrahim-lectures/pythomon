@@ -15,6 +15,7 @@ function statusText(status) {
   parts.push(status.hasKey ? 'KEY SAVED' : 'NO KEY');
   parts.push('BANK ' + status.bank);
   if (status.cache) parts.push('CACHE ' + status.cache);
+  if (status.models && status.models.length > 1) parts.push('MODELS ' + status.models.length);
   if (PM.curriculum) parts.push('ADAPT ' + Math.round(PM.curriculum.targetRate() * 100) + '%');
   return parts.join(' · ');
 }
@@ -25,6 +26,7 @@ function AiSettingsDialog({ onClose }) {
   const startModel = current.model || PM.ai.DEFAULT_MODEL || '';
   const [endpoint, setEndpoint] = useState(startEndpoint);
   const [model, setModel] = useState(startModel);
+  const [models, setModels] = useState((current.models || [startModel]).join(', '));
   const [keyValue, setKeyValue] = useState('');
   const [keyTouched, setKeyTouched] = useState(false);
   const [hasKey, setHasKey] = useState(current.hasKey);
@@ -59,13 +61,14 @@ function AiSettingsDialog({ onClose }) {
 
   function save(event) {
     event.preventDefault();
-    const cfg = { endpoint, model };
+    const cfg = { endpoint, model, models: models.split(',').map((id) => id.trim()).filter(Boolean) };
     if (keyTouched) cfg.key = keyValue;
     PM.ai.configure(cfg);
     const next = refresh();
     const saved = PM.ai.current();
     setEndpoint(saved.endpoint || '');
     setModel(saved.model || PM.ai.DEFAULT_MODEL || '');
+    setModels((saved.models || [saved.model]).join(', '));
     setKeyTouched(false);
     setKeyValue('');
     setMessage(next.enabled
@@ -78,6 +81,7 @@ function AiSettingsDialog({ onClose }) {
     const next = PM.ai.current();
     setEndpoint(next.endpoint || '');
     setModel(next.model || PM.ai.DEFAULT_MODEL || '');
+    setModels((next.models || [next.model]).join(', '));
     setKeyTouched(false);
     setKeyValue('');
     refresh();
@@ -85,7 +89,7 @@ function AiSettingsDialog({ onClose }) {
   }
 
   function clearKey() {
-    PM.ai.configure({ endpoint: endpoint, model: model, key: '' });
+    PM.ai.configure({ endpoint: endpoint, model: model, models: models.split(',').map((id) => id.trim()).filter(Boolean), key: '' });
     setKeyTouched(false);
     setKeyValue('');
     refresh();
@@ -160,6 +164,19 @@ function AiSettingsDialog({ onClose }) {
             spellcheck=${false}
           />
           <p class="ai-settings-hint">Default: OpenRouter with particle-ai/particle-1:free. Any OpenAI-compatible endpoint and model id work.</p>
+
+          <label class="ai-settings-label" for="ai-models">ANALYSIS MODELS</label>
+          <input
+            id="ai-models"
+            class="ai-settings-input"
+            type="text"
+            value=${models}
+            onInput=${(e) => setModels(e.currentTarget.value)}
+            placeholder="primary-model, second-model"
+            autocomplete="off"
+            spellcheck=${false}
+          />
+          <p class="ai-settings-hint">Primary first. Add one or two different model ids for multi-model error analysis. Normal generation uses only the primary.</p>
 
           <p class="ai-settings-warning">
             The key is stored in this browser. Anyone with this device, or another

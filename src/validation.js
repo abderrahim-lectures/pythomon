@@ -17,10 +17,10 @@
   }
 
   function runStdout(code) {
-    if (!PM.py || !PM.py.run) {
-      return Promise.resolve({ ok: false, error: 'Python is not available.' });
+    if (!PM.py || !PM.py.runUntrusted) {
+      return Promise.resolve({ ok: false, error: 'Python worker is not available.' });
     }
-    return PM.py.run({ kind: 'stdout', code: String(code == null ? '' : code) });
+    return PM.py.runUntrusted({ kind: 'stdout', code: String(code == null ? '' : code) });
   }
 
   V.question = function (question) {
@@ -28,6 +28,10 @@
       return Promise.resolve({ ok: false, reason: 'missing question' });
     }
     if (question.kind === 'mc') {
+      var options = Array.isArray(question.options) ? question.options.map(normalize) : [];
+      if (options.length !== 4 || new Set(options).size !== 4) {
+        return Promise.resolve({ ok: false, reason: 'four distinct options are required' });
+      }
       return runStdout(question.code).then(function (result) {
         if (!result || !result.ok) {
           return { ok: false, reason: result && result.error || 'run failed' };
@@ -43,6 +47,7 @@
       var accepts = Array.isArray(question.accept) ? question.accept : [];
       if (!accepts.length) return Promise.resolve({ ok: false, reason: 'no accepted answer' });
       var wanted = expectedFromPrompt(question.prompt);
+      if (wanted == null) return Promise.resolve({ ok: false, reason: 'prompt output is required' });
       return Promise.all(accepts.map(function (answer) {
         return runStdout(String(question.code || '').replace('____', answer)).then(function (result) {
           if (!result || !result.ok) return false;
@@ -50,15 +55,15 @@
           return normalize(result.stdout) === wanted;
         });
       })).then(function (results) {
-        var ok = results.some(Boolean);
-        return ok ? { ok: true, reason: '' } : { ok: false, reason: 'no accepted answer produces the prompt output' };
+        var ok = results.every(Boolean);
+        return ok ? { ok: true, reason: '' } : { ok: false, reason: 'every accepted answer must produce the prompt output' };
       });
     }
     if (question.kind === 'code') {
-      if (!PM.py || !PM.py.run) {
-        return Promise.resolve({ ok: false, reason: 'Python is not available.' });
+      if (!PM.py || !PM.py.runUntrusted) {
+        return Promise.resolve({ ok: false, reason: 'Python worker is not available.' });
       }
-      return PM.py.run({
+      return PM.py.runUntrusted({
         kind: question.mode === 'func' ? 'func' : 'expr',
         code: question.solution || question.starter,
         fn: question.fn,

@@ -9,7 +9,7 @@
   PM.battleTier = function () { return battleTier(); };
   PM.battleInfo = function () {
     return B ? {
-      tier: B.tier, topic: B.topic, turn: B.turn, hotseat: B.hotseat,
+      tier: B.tier, topic: B.topic, turn: B.turn, hotseat: B.hotseat, chapterId: B.chapterId,
       moveMenu: !!B.moveMenu
     } : null;
   };
@@ -106,6 +106,11 @@
       pi: firstAlive(),
       topic: kind === 'wild' ? typeOf(enemyParty[0]) : trainer.topic,
       tier: battleTier(),
+      chapterId: PM.questionStory.chapterFor({
+        topic: kind === 'wild' ? typeOf(enemyParty[0]) : trainer.topic,
+        trainerId: kind === 'trainer' ? arg : null,
+        mapId: PM.world && PM.world.mapId
+      }),
       prompt: null,
       used: (PM.state.battleSeen || []).slice(),
       shakeEnemy: 0,
@@ -122,7 +127,7 @@
 
     if (PM.ai && PM.ai.prefetch) {
       PM.ai.prefetch({
-        topic: B.topic, tier: B.tier, used: B.used,
+        topic: B.topic, tier: B.tier, used: B.used, chapterId: B.chapterId,
         codes: PM.state.battleCodes || [],
         target: targetRate()
       });
@@ -185,14 +190,35 @@
   async function pickChallenge(topic, tier, kind) {
     if (PM.ai && PM.ai.get) {
       var ai = await PM.ai.get({
-        topic: topic, tier: tier, kind: kind,
+        topic: topic, tier: tier, kind: kind, chapterId: B.chapterId,
         used: B.used, codes: PM.state.battleCodes || [],
         target: targetRate()
       });
-      if (ai) return ai;
+      if (ai) {
+        try {
+          if (PM.research && typeof PM.research.record === 'function') {
+            var target = targetRate();
+            var itemDifficulty = typeof ai.difficulty === 'number' ? ai.difficulty : null;
+            PM.research.record('mastery', 'ai-selection', {
+              object: { id: ai.id, type: 'quiz' },
+              extensions: { questionId: ai.id, topic: topic, tier: tier, kind: kind, branch: ai.adaptive === true ? 'ai-adaptive' : 'ai' },
+              result: {
+                completion: true,
+                extensions: {
+                  itemDifficulty: itemDifficulty,
+                  curriculumTarget: target,
+                  rankingDistance: itemDifficulty === null ? null : Math.abs(itemDifficulty - (1 - target)),
+                  metadataAvailable: itemDifficulty !== null
+                }
+              }
+            });
+          }
+        } catch (error) {}
+        return ai;
+      }
     }
     var chooser = PM.mastery
-      ? function (list) { return PM.mastery.choose(list, topic); }
+      ? function (list, selectedTopic) { return PM.mastery.choose(list, selectedTopic || topic); }
       : null;
     return PM.challenges.get(topic, tier, kind, B.used, chooser);
   }
@@ -247,9 +273,28 @@
   // one-move tutorial into a damage race.
   function enemyGrace() {
     var badges = PM.curriculum ? PM.curriculum.badgeCount() : 17;
-    if (badges < 2) return 0.65;
+    if (badges < 2) return 0.55;
     if (badges < 5) return 0.85;
     return 1;
+  }
+  PM.enemyGrace = enemyGrace;
+
+  function recordHotseatTurn(ch, move, ok, damage) {
+    if (!B.hotseat || !PM.research || typeof PM.research.record !== 'function') return;
+    PM.research.record('collaboration', 'turn-completed', {
+      object: { id: ch.id, type: 'turn' },
+      extensions: { questionId: ch.id, topic: B.topic },
+      result: {
+        success: !!ok,
+        completion: true,
+        extensions: {
+          role: 'player' + ((B.turn % 2) + 1),
+          mode: 'co-op-hotseat',
+          move: move.name,
+          damage: damage || 0
+        }
+      }
+    });
   }
 
   async function doFight() {
@@ -266,10 +311,12 @@
     var move = moves[idx];
     var ch = await pickChallenge(B.topic, B.tier, move.kind);
 
-    var ok = await PM.ui.challenge(ch, challengeTitle());
+    ch = PM.questionStory.bind(ch, { topic: ch.topic, chapterId: B.chapterId });
+    var ok = await PM.ui.challenge(ch, challengeTitle(), { collaboration: false });
     if (ok === null) return false;
     markUsed(ch);
     if (!ok) {
+      recordHotseatTurn(ch, move, false, 0);
       await say(name(mon) + ' lost the thread.');
       return true;
     }
@@ -277,6 +324,7 @@
     var enemy = B.enemies[B.ei];
     await say(name(mon) + ' used ' + move.name + '!');
     var d = damage(mon, enemy, move.power);
+    recordHotseatTurn(ch, move, true, d.dmg);
     if (d.eff === 2) await say("It's super effective!");
     if (d.eff === 0.5) await say("It's not very effective...");
     enemy.hp = Math.max(0, enemy.hp - d.dmg);
@@ -335,7 +383,8 @@
 
     var enemy = B.enemies[B.ei];
     var ch = await pickChallenge(typeOf(enemy), B.tier, 'mc');
-    var ok = await PM.ui.challenge(ch, challengeTitle());
+    ch = PM.questionStory.bind(ch, { topic: ch.topic, chapterId: B.chapterId });
+    var ok = await PM.ui.challenge(ch, challengeTitle(), { collaboration: false });
     if (ok === null) return false;
     markUsed(ch);
     PM.state.capsules--;

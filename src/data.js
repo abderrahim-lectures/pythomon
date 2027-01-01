@@ -156,7 +156,7 @@
     var t = D.TYPES[sp.type];
     var c = sp.color;
     return [
-      { name: 'TAP', power: 7, kind: 'mc', type: sp.type, color: c },
+      { name: 'TAP', power: 9, kind: 'mc', type: sp.type, color: c },
       { name: 'PUSH', power: 12, kind: 'fill', type: sp.type, color: c },
       { name: 'BREAK', power: 19, kind: 'code', type: sp.type, color: c }
     ];

@@ -83,7 +83,7 @@ The battle screen shows only the moves that are open. A locked move appears as
 `???` with the line "Unlocks in <region>". A player never loses a battle
 because a move they have not been taught is the only answer. The opponent uses
 the same move gate, so both sides fight with the same number of attacks. Enemy
-damage is reduced to 65 percent before the second badge and 85 percent before
+damage is reduced to 55 percent before the second badge and 85 percent before
 the fifth, which offsets the level lead of the early trainers without removing
 the challenge.
 

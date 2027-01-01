@@ -59,6 +59,20 @@ describe('mastery estimates', () => {
     expect(chosen.id).toBe('in');
   });
 
+  it('records the selected question topic after a fallback', () => {
+    reset();
+    const events = [];
+    PM.research = { record(category, verb, data) { events.push({ category, verb, data }); } };
+    try {
+      const chosen = { id: 'bool-n1', topic: 'bool', tier: 'novice', kind: 'mc', difficulty: 900 };
+      PM.mastery.choose([chosen], 'int');
+      expect(events).toHaveLength(1);
+      expect(events[0].data.extensions.topic).toBe('bool');
+    } finally {
+      delete PM.research;
+    }
+  });
+
   it('switches to BKT and raises its probability after a correct answer', () => {
     reset();
     expect(PM.mastery.mode()).toBe('elo');
@@ -95,5 +109,22 @@ describe('mastery estimates', () => {
     expect(PM.state.answerLog[0].attempts).toBe(20);
     expect(PM.state.answerLog[0].ms).toBe(0);
     expect(PM.state.debriefs).toEqual([]);
+  });
+
+  it('keeps algorithmic adaptation working when research logging fails', () => {
+    reset();
+    PM.research = { record() { throw new Error('storage failed'); } };
+    try {
+      const before = PM.mastery.rating('int');
+      expect(() => PM.mastery.record({
+        questionId: 'int-n1', topic: 'int', tier: 'novice', kind: 'mc',
+        correct: true, attempts: 1, ms: 1000
+      })).not.toThrow();
+      expect(PM.mastery.rating('int')).toBeGreaterThan(before);
+      expect(() => PM.mastery.choose([{ id: 'int-n2', topic: 'int', tier: 'novice', kind: 'mc', difficulty: 900 }], 'int'))
+        .not.toThrow();
+    } finally {
+      delete PM.research;
+    }
   });
 });

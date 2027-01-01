@@ -18,13 +18,14 @@ deployment.
 | `npx playwright install chromium` | Install the browser once. |
 | `npm run generate:bank` | Validate `src/ai-bank.json`. |
 
-`playwright.config.js` uses `./e2e`, a 30-second timeout, full parallelism and
-`npx vite --port 4173 --strictPort`, reusing a server outside CI.
+`playwright.config.js` uses `./e2e`, a 30-second timeout and one worker. This
+bounds Pyodide startup load. Vite runs with `npx vite --port 4173 --strictPort`
+and is reused outside CI.
 
 ## Vitest suite (Current)
 
 `vitest.config.js` uses the Node environment and `tests/**/*.test.js`. The
-suite has 62 tests in thirteen files, all passing today. Tests stub `PM` and
+suite has 153 tests in 22 files, all passing today. Tests stub `PM` and
 sometimes `document`, then import the browser module for its side effects; no
 browser is used.
 
@@ -37,28 +38,42 @@ browser is used.
 | `tests/regions.test.js` | Nine underlayer maps, seventeen badges, a leader behind every new gym and the gate script. |
 | `tests/practice-extra.test.js` | Apprentice and adept sets for all eleven new topics; ids are indexed; the novice set stays intact. |
 | `tests/ai.test.js` | Static-bank fallback; used-id and code filters; bank status; prefetch without a kind; cached selection. |
+| `tests/ai-adaptive.test.js` | Model lists; secure readiness; grounded deterministic merge; redacted failures; validated adaptive generation and unavailable-validation rejection. |
+| `tests/question-story.test.js` | Every bank question's story contract; exact lesson outcomes; trainer chapters; prompt equality and AI story-drift rejection. |
 | `tests/maps.test.js` | Rectangular maps and known tiles; walkable warps; return doors; gates; gym doors; objects and scripts; trainer content. |
 | `tests/ui.test.js` | Empty and blank `say` resolve; normal text pages and waits. |
 | `tests/dialogue.test.js` | Trainer and gym-leader lines are not repeated by scripts. |
 | `tests/mastery.test.js` | Elo prediction and updates; BKT mode and posterior; topic independence; ZPD choice; event sanitization and bounds. |
 | `tests/rng.test.js` | Seeded streams repeat; seeds diverge; int, pick, chance and fork contracts. |
-| `tests/validation.test.js` | Multiple-choice stdout matching; fill acceptance; code tests; output normalisation. |
+| `tests/validation.test.js` | Distinct multiple-choice options and stdout matching; strict fill outputs; code tests; output normalisation. |
+| `tests/battle.test.js` | Opening TAP damage, type effectiveness, incoming damage and early grace boundaries. |
+| `tests/research-log.test.js` | Local xAPI-like persistence, anonymous actors, nested pause unions, storage limits, failed deletion and submission-only heuristic indicators. |
+| `tests/research-export.test.js` | Anonymous JSON, CSV and TXT, filters, system metadata, elapsed/active/paused durations, response-text controls, safe AI counts and CSV formula safety. |
+| `tests/research-summary.test.js` | Coarse anonymous AI aggregation, enum allowlist, hostile-field exclusion, minimum support, session filters, byte cap and input immutability. |
+| `tests/research-recovery.test.js` | Crash recovery at the last action, session close at the 50-session cap and start events after deletion. |
+| `tests/netbattle-research.test.js` | Host and guest each record only their own network turn, with no live network. |
+| `tests/syntax.test.js` | Every JavaScript module in `src/` parses as an ES module in one Node process. |
 
 ## Playwright suite (Current)
 
-The browser suite has 39 tests: 15 in `e2e/game.spec.js`, 3 in
+The browser suite has 69 tests: 15 in `e2e/game.spec.js`, 3 in
 `e2e/mobile.spec.js`, 3 in `e2e/ai-settings.spec.js`, 3 in
-`e2e/adaptive.spec.js`, 3 in `e2e/challenge.spec.js`, 1 in
-`e2e/debrief.spec.js`, 1 in `e2e/hotseat.spec.js`, 1 in
-`e2e/versus.spec.js`, 1 in `e2e/title-mascot.spec.js`, 2 in
-`e2e/codex.spec.js` and 1 in `e2e/balance.spec.js`, plus 3 in `e2e/regions.spec.js`. It runs against the
-Vite dev server and uses `window.PM`, debug fixtures and fixed waits.
+`e2e/ai-confirmation.spec.js`, 4 in `e2e/adaptive.spec.js`, 3 in
+`e2e/challenge.spec.js`, 1 in `e2e/debrief.spec.js`, 1 in
+`e2e/hotseat.spec.js`, 1 in `e2e/versus.spec.js`, 1 in
+`e2e/title-mascot.spec.js`, 3 in `e2e/codex.spec.js` and 1 in
+`e2e/balance.spec.js`, plus 3 in `e2e/regions.spec.js`, 12 in
+`e2e/research-export.spec.js`, 3 in `e2e/research-events.spec.js`, 5 in
+`e2e/adaptive-ai.spec.js` and 5 in `e2e/python-security.spec.js`.
+Sixty-seven pass today; the two public-network
+tests are skipped. The suite runs against the Vite dev server and uses
+`window.PM`, debug fixtures and fixed waits.
 `e2e/room.spec.js` and `e2e/netbattle.spec.js` are opt-in tests for the
 two-peer Trystero room and the networked versus battle; they are skipped unless
 `ROOM_TEST=1` or `NETBATTLE_TEST=1`, because public signalling is outside the
 suite's control.
 
-The browser suite also covers the nine underlayer regions and their gym topics in `e2e/regions.spec.js`, the shared move gate in `e2e/balance.spec.js`, the AI settings modal (storage, key isolation, the TEST KEY request, input blocking), the mastery event, BKT/Mastery and teacher screens, the seeded challenge replay, the hotseat duel, the free-text debrief, the title-mascot smoke and the Codex (54 lessons, the 54-skill tree and drill, the 20-chapter Story tab, one-at-a-time practice, a saved completion).
+The browser suite also covers the nine underlayer regions and their gym topics in `e2e/regions.spec.js`, the shared move gate in `e2e/balance.spec.js`, the AI settings modal (storage, key isolation, the TEST KEY request, input blocking), the mastery event, BKT/Mastery and teacher screens, the seeded challenge replay, the hotseat duel, the free-text debrief, the title-mascot smoke and the Codex (54 lessons, the 54-skill tree and drill, the 20-chapter Story tab, one-at-a-time practice, a saved completion). The research suites check attempt history, mistakes, estimates, reflection origins, anonymous downloads, filters, preview equality, nested pauses and confirmed deletion. They also cover rapid menu input, dialog keyboard controls, failed deletion writes, back-forward cache restoration and unique co-op turn events. `e2e/ai-confirmation.spec.js` requires the startup click before game or AI use, covers Enter and reload, and checks keyless startup. `e2e/adaptive-ai.spec.js` proves that opening the dialog sends nothing, one model disables AI adaptation, two models receive only the previewed anonymous summary, and the separate generation action produces a validated question. It also covers consent revocation, deletion and category changes after analysis. `e2e/python-security.spec.js` covers direct and inherited network access, dynamic import, `pyodide_js` constructors, harness poisoning, forged replies, `json.dumps` and frame tampering, fresh workers and main-thread refusal. Benign Python runs prove that the security tests exercise the runtime. Generated starter code must use the worker-only runner. Full-deletion tests cover cancel, exact key removal, unrelated-key preservation, forced storage failure, page-hide, participant and multiplayer identity rotation, and locked controls during delayed identity cleanup.
 
 `e2e/game.spec.js` checks:
 
@@ -126,6 +141,46 @@ ignored and the invalid-leader branch is never exercised. It still proves field
 clean-up for name, tier, party, map, position, potions and flags; the next
 fixture covers the `lastCenter` fallback. Planned fix: add saves with a
 top-level gym, one invalid and one valid leader.
+
+## Review regression evidence (Current)
+
+The repair plan and independent review reports are on
+[research-ideas issue #2166](https://github.com/abderrahim-lectures/research-ideas/issues/2166).
+The user journeys were direct: export without accidental identifiers, delete
+with a reliable result, use the dialog by keyboard, and receive accurate event
+histories.
+
+- RED: the privacy run had three failures. Response copies exceeded 4,000
+  characters, failed deletion returned success, and execution error text reached
+  an anonymous export.
+- RED: the dialog format stayed at `json` after ArrowDown. One wrong submission
+  produced repeated-wrong and rapid-retry signals. A nested 130-second pause
+  produced no long-pause signal.
+- RED: a co-op turn produced two collaboration events. The failed-delete dialog
+  showed no error.
+- RED: the final audit reproduced system-only abandonment, focus escaping the
+  dialog, a Codex fallback ranked under the old topic, zero restored question
+  active time and a lost dialog pause.
+- GREEN: `npm test` passed 153 tests in 22 files.
+- GREEN: `npm run test:e2e` passed 67 tests and skipped two
+  opt-in public-network tests.
+- GREEN: `VITE_BASE=/pythomon/ npm run build` completed. A production preview
+  with the same base loaded the pause menu and research store without browser
+  or asset errors.
+
+The tests guarantee the listed privacy, timing, keyboard, deletion and event
+behaviors. Line coverage remains unmeasured because the project has no coverage
+reporter. Real back-forward-cache navigation and public-network signaling are
+outside these receipts; their event handlers and local turn logic have isolated
+tests.
+
+## Two-path AI adaptation evidence (Current)
+
+RED came first: the anonymous-summary and AI-adaptive modules did not exist, a research logging exception interrupted mastery, and strict validation accepted duplicate options, missing fill outputs and one wrong accepted answer. Browser coverage was then added for consent-only sends and the two-step flow.
+
+GREEN now covers 153 unit tests in 22 files, 67 passing browser tests with two public-network skips, and a production build with 79 modules. The AI tests use mocked providers and Python stdout. They cover payload exclusion, grounded deterministic merging, redacted provider errors, model configuration, exact preview bytes, no-request defaults and fail-closed validation. No live paid call ran.
+
+An eight-worker browser run under heavy machine load timed out on page starts across suites. A single-page boot passed, and the full rerun with one worker passed all 67 browser tests. The earlier run was a resource failure, not an assertion regression.
 
 ## Coverage expectations (Decision)
 

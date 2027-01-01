@@ -26,6 +26,7 @@ test('AI settings stores an OpenAI-compatible key and keeps it out of the save',
   await page.fill('#ai-endpoint', 'https://api.example.com/v1');
   await page.fill('#ai-key', 'sk-test-key');
   await page.fill('#ai-model', 'test-model');
+  await page.fill('#ai-models', 'test-model, second-model');
   await page.click('button[type=submit]');
 
   const status = await page.evaluate(() => PM.ai.status());
@@ -33,9 +34,12 @@ test('AI settings stores an OpenAI-compatible key and keeps it out of the save',
   expect(status.hasKey).toBe(true);
   expect(status.enabled).toBe(true);
   expect(status.model).toBe('test-model');
+  expect(status.models).toEqual(['test-model', 'second-model']);
+  expect(status.analysisReady).toBe(true);
 
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('pythomon.ai.v1')));
   expect(stored.key).toBe('sk-test-key');
+  expect(stored.models).toEqual(['test-model', 'second-model']);
   expect(await page.evaluate(() => localStorage.getItem('pythomon.save.v1'))).toBeNull();
   expect(await page.evaluate(() => JSON.stringify(PM.state))).not.toContain('sk-test-key');
 

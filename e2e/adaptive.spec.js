@@ -49,7 +49,7 @@ test('the mastery screen opens from the pause menu and closes with A', async ({ 
 test('the teacher screen opens from the pause menu and closes with A', async ({ page }) => {
   await page.goto('/?debug=pause');
   await page.waitForFunction(() => window.PM && PM.ui.menu);
-  // PYTHON, MASTERY, TEACHER, PARTY, BAG, SAVE, EXPORT, AI KEY, EXIT
+  // PYTHON, SKILLS, TEACH, PARTY, BAG, SAVE, EXPORT, AI KEY, CODEX, EXIT
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
@@ -57,5 +57,17 @@ test('the teacher screen opens from the pause menu and closes with A', async ({ 
   await page.screenshot({ path: 'test-results/teacher.png', fullPage: true });
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => !PM.teacherActive());
+});
+
+test('rapid repeated menu keys within one frame all reach the menu', async ({ page }) => {
+  await page.goto('/?debug=pause');
+  await page.waitForFunction(() => window.PM && PM.ui.menu);
+  await page.evaluate(() => {
+    ['ArrowDown', 'ArrowDown', 'Enter'].forEach(function (code) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: code, bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: code, bubbles: true }));
+    });
+  });
+  await page.waitForFunction(() => PM.teacherActive && PM.teacherActive());
 });
 

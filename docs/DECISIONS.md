@@ -102,11 +102,11 @@ into the tile above. The visible body is about 19 pixels tall, close to the old
 16-pixel people. The credits are in assets/people/CREDITS.md. The old drawn
 people remain the fallback.
 
-Decision 18: battles get harder with wins. Serves instructions 10 and 19. A
-battle picks its question tier from the saved win count: novice at zero wins,
-apprentice from one win, adept from three wins. The chosen player rank is a
-floor, so a player who picked adept never sees an easier battle. The battle
-question header reads BATTLE. Long code prompts wrap at 18 characters.
+Decision 18: battle difficulty follows the chosen tier and badge progress.
+`battleTier()` takes the higher of the chosen tier and the progress tier.
+Apprentice starts at three badges and adept at eight. Static selection then uses
+Elo or BKT mastery near the 70 to 85 percent band. The battle question header
+reads BATTLE. Long code prompts wrap at 18 characters.
 
 Decision 19: calm walk and water animation. Serves instruction 5. The player
 walk frame changes every 8 ticks, so one step shows two poses instead of four.

@@ -169,8 +169,8 @@ secret stays in its store.
 ### Phase 5: Adaptive and debriefing hooks
 
 **Scope.** A bounded answer event; Elo mastery per topic; a selector targeting
-70 to 85 percent success; a progress view. AI questions pass `PM.py.run` and the
-bank audit first.
+70 to 85 percent success; a progress view. Generated questions pass
+`PM.py.runUntrusted` and the bank audit first.
 
 **Risks.** Scope creep; save growth; false mastery.
 

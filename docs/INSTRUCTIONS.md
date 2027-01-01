@@ -80,4 +80,4 @@ These six points add instructions 14 to 19, listed with the others below.
 
 - Instruction 12 is met with PMD-style battle sprites from PMDCollab/SpriteCollab under CC BY-NC 4.0. The overworld people come from pret/pokefirered. A Bill's House map serves the syntax lab. Credits are in assets/pmd/CREDITS.md, assets/people/CREDITS.md and assets/maps/CREDITS.md. The drawn art remains a fallback. The game is a non-commercial educational prototype.
 - The earlier prompts do not say which Python topics to teach or in what order. Instruction 10 needs a syllabus. Ask the owner or take one from a cited source before writing questions.
-- Files for this game are in `game/pythomon/` (`index.html`, `css/`, `js/`, `assets/`). Related scratch files are in `/tmp/opencode/` (`pythomon-head.js`, `pythomon-tail.js`, `pythomon-server.log`).
+- Files for this game are in `game/pythomon/` (`index.html`, `css/`, `js/` and `assets/`).

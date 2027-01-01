@@ -1,8 +1,8 @@
 # Pythomon Roadmap
 
-This roadmap orders the remaining work, records dependencies, and states acceptance criteria. It reflects the repository on 2026-11-29. Documentation comes first: the docs set must describe the decisions before implementation proceeds. [README.md](README.md) indexes the set and names a topic owner for each document; [PRODUCT.md](PRODUCT.md) defines scope. Design detail sits in the owning documents: [AI.md](AI.md), [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md), [REFACTOR_PLAN.md](REFACTOR_PLAN.md), [MULTIPLAYER.md](MULTIPLAYER.md), [GITHUB_HOSTING.md](GITHUB_HOSTING.md), [TESTING.md](TESTING.md), and [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md).
+This roadmap orders the remaining work, records dependencies, and states acceptance criteria. It reflects the repository on 2027-01-01. Documentation comes first: the docs set must describe the decisions before implementation proceeds. [README.md](README.md) indexes the set and names a topic owner for each document; [PRODUCT.md](PRODUCT.md) defines scope. Design detail sits in the owning documents: [AI.md](AI.md), [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md), [REFACTOR_PLAN.md](REFACTOR_PLAN.md), [MULTIPLAYER.md](MULTIPLAYER.md), [GITHUB_HOSTING.md](GITHUB_HOSTING.md), [TESTING.md](TESTING.md), and [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md).
 
-**Status:** Current snapshot. Documentation is current; the AI settings modal, title mascot, adaptive Elo and BKT selection, debriefing, gym goals, mastery view, export, seeded RNG, asynchronous challenge links, the 54-lesson Codex, the skill tree and the nine underlayer regions are implemented. The remaining Planned work is named below.
+**Status:** Current snapshot. Documentation is current; the AI settings modal, title mascot, algorithmic Elo and BKT selection, consented multi-model AI adaptation, debriefing, gym goals, mastery view, export, seeded RNG, asynchronous challenge links, the 54-lesson Codex, the skill tree and the nine underlayer regions are implemented. The remaining Planned work is named below.
 
 ## Status table — Current
 
@@ -14,9 +14,9 @@ This roadmap orders the remaining work, records dependencies, and states accepta
 | [Story](STORY.md) | Current | Curriculum | The 18-chapter story is written; chapters 1 to 9 use the surface maps and chapters 10 to 18 use the underlayer maps. |
 | Title mascot | Current | None | `PM.art.titleSnake` draws the friendly title snake; Ouroboros remains in the finale. |
 | [Refactor](REFACTOR_PLAN.md) | Partial | Documentation | New modules use full names; the full phase plan and TypeScript/Zod migration are still open. |
-| [Adaptive learning](ADAPTIVE_LEARNING.md) | Current | Documentation | `src/mastery.js` records events, keeps Elo and BKT per topic, selects in the 70-85 band; `src/validation.js` gates generated questions. The evaluation is planned. |
+| [Adaptive learning](ADAPTIVE_LEARNING.md) | Current | Documentation | `src/mastery.js` drives algorithmic selection; `src/research-summary.js` and `src/ai-adaptive.js` add consented multi-model analysis and validated questions. Evaluation and live-provider checks are planned. |
 | Debriefing and objectives | Current | Adaptive events | `src/debrief.js` has a dedicated free-text screen; the gym goals are implemented; an optional LLM summary is planned. |
-| Analytics and teacher tools | Current | Adaptive learning; debriefing | MASTERY and TEACHER views plus JSON export exist; a logbook, band-hit rate and classroom report are planned. |
+| Analytics and teacher tools | Current | Adaptive learning; debriefing | SKILLS and TEACH views, JSON/CSV/TXT exports, the logbook and band-hit events are implemented. A classroom dashboard is planned. |
 | [Multiplayer](MULTIPLAYER.md) | Current | Seeded RNG | `PM.rng`, async links, hotseat quiz, co-op battle, versus hotseat, Trystero room and experimental networked versus work; stronger-refereed browser-only P2P is planned. Server-based rooms are out of scope. |
 | [Evaluation](ADAPTIVE_LEARNING.md#evaluation-protocol-planned) | Planned | Adaptive learning; debriefing; analytics | No pre-test, Flow Short Scale, SDT questionnaire, or observation has run. |
 
@@ -46,12 +46,19 @@ State: current. `src/ai.js` stores configuration under `pythomon.ai.v1`, exposes
 Remaining:
 
 1. Exercise a real request against a player-chosen endpoint in a manual smoke test.
-2. Add a Test button to the modal if a live check is useful.
-3. Keep built-in questions as the fallback on every failure.
+2. Keep built-in questions as the fallback on every failure.
 
 Acceptance: with a user key on Pages, a battle can use a generated question; without a key every battle uses built-in questions; the key appears in no repository file, save, log, export or doc; the modal works with keyboard and touch; the suites pass.
 
 Dependencies: none for the current modal. A real-key smoke test was run manually on 29 November 2026.
+
+## 2A. Two-path AI adaptation — Current
+
+Done: the algorithmic path updates saved Elo and BKT mastery and records local xAPI-like evidence. The AI path builds a coarse anonymous summary, shows its exact bytes, requires consent and two valid model analyses, and offers a separate generation action. Grounded targets and worker-backed executable validation are enforced. Story contracts bind every question to a chapter and learning purpose, and AI drift is rejected. Saved keys require the startup confirmation. Full deletion removes every Pythomon-owned key after confirmation and verifies the result. Tests mock providers and cover every failure path.
+
+Remaining: a user-approved live-provider smoke test, plus evaluation of analysis quality and learning outcomes. No live multi-model result is claimed by the automated suite.
+
+Acceptance: opening the research dialog sends nothing; the AI payload excludes identifiers and learner text; fewer than two valid analyses produces no generation; no adaptive question enters the cache without executable validation or with a changed story contract; startup waits for the required click; full deletion preserves other origin data; normal play and static selection keep working.
 
 ## 3. Title mascot — Current
 
@@ -87,17 +94,17 @@ Dependencies: none for the remaining steps.
 
 The event schema, Elo and BKT formulas, save bounds, progress view and evaluation are owned by [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md).
 
-Done: `src/mastery.js` writes one event per answer, keeps Elo and BKT per topic, sanitizes the save fields and chooses in the 70 to 85 percent band; MASTERY and EXPORT exist; `src/validation.js` gates generated questions. Remaining: band-hit logging and the evaluation study.
+Done: `src/mastery.js` writes one event per answer, keeps Elo and BKT per topic, sanitizes the save fields and chooses in the 70 to 85 percent band. SKILLS and EXPORT exist. Band-hit events are recorded. `src/validation.js` gates generated questions. Remaining: the evaluation study.
 
 Acceptance: one event per answer; reload preserves events; malformed events drop; per-topic estimates exist; a simulated run stays in the band; the progress view survives reload; the debriefing reads the model; no unvalidated generated question plays.
 
-Dependencies: none for the current model. The remaining BKT and LLM work depends on the refactor phases 2-3.
+Dependencies: none for the current model. Refactor phases 2-3 are future code-quality work, not blockers for the implemented AI or mastery paths.
 
 ## 6. Debriefing and objectives — Current
 
 The three-part design is in [COURSE_CONTEXT.md](COURSE_CONTEXT.md); mastery input is in [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md).
 
-Done: each gym has an objective in `PM.data.GYM_OBJECTIVES`, shown at the entrance banner, by the gym tip NPC and in the pause card; `src/debrief.js` runs the three-part debrief after each gym and the final boss and stores a next-step choice.
+Done: each gym has an objective in `PM.data.GYM_OBJECTIVES`, shown at the entrance banner, by the gym tip NPC and in the pause card; `src/debrief.js` runs the three-part debrief after each gym and Null and stores a next-step choice.
 
 Remaining: an optional LLM summary for the debrief.
 
@@ -109,11 +116,11 @@ Dependencies: none for the current version.
 
 Privacy and retention rules are owned by [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md); the progress view and export shape are in [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md); the classroom script and observation sheet are in [TEACHER_LOG.md](TEACHER_LOG.md).
 
-Done: MASTERY shows per-topic rating or BKT probability and accuracy; TEACHER shows the player summary and per-topic rows; EXPORT writes a versioned JSON file with the mastery map, answer log and debrief notes, without the AI key.
+Done: SKILLS shows per-topic rating or BKT probability and accuracy. TEACHER shows the player summary and per-topic rows. EXPORT opens the Local Research Log with JSON, CSV and TXT downloads, session and category filters, timing and estimate fields, and response-text controls. The AI key is excluded.
 
-Remaining: a band-hit rate, session time, a printable teacher logbook and a pause note that the game is played with support.
+Remaining: a pause note that the game is played with support.
 
-Acceptance: the export has a schema version, per-topic summaries, and events; it contains no key or credential; the logbook lists objectives, a suggested debriefing, and limits; the pause note says the game complements the teacher.
+Acceptance: the export has a schema version, sessions and events; it contains no key or credential; the logbook lists objectives, a suggested debriefing, and limits; the pause note says the game complements the teacher.
 
 Dependencies: none for the current export.
 
@@ -143,14 +150,14 @@ Dependencies: adaptive learning; debriefing; analytics; the course schedule.
 
 ## Dependency summary — Decision
 
-- Documentation blocks everything; implementation starts after review.
-- Refactor phases 0-3 block the AI modal and the adaptive work.
-- Phase 4 delivers the AI settings modal.
-- Phase 5 delivers adaptive learning and the debriefing hooks.
-- Phase 6 delivers the seeded RNG.
-- Answer events block analytics, debriefing mastery, and evaluation.
+- Documentation stays current with each implementation pass.
+- Phase 4 delivered the AI settings modal.
+- Phase 5 delivered adaptive learning and the debriefing hooks.
+- Phase 6 delivered the seeded RNG.
+- Answer events support analytics, debriefing mastery and the evaluation protocol.
+- Refactor phases 0-3 are future code-quality work and do not block delivered features.
 - Evaluation runs last.
 
 ## Current state — Current
 
-Documentation is current. The AI settings modal, title mascot, adaptive event log with Elo and BKT selection, free-text debrief, gym goals, mastery view, JSON export, seeded RNG, asynchronous challenge links, executable validation and the 54-lesson Codex are implemented. A classroom dashboard, the full refactor and the evaluation study remain planned.
+Documentation is current. The AI settings modal, title mascot, algorithmic selection, consented multi-model AI adaptation, story contracts, startup confirmation, full-data deletion, free-text debrief, gym goals, mastery view, JSON/CSV/TXT export, seeded RNG, asynchronous challenge links, executable validation and the 54-lesson Codex are implemented. A classroom dashboard, the full refactor, live-provider checks and the evaluation study remain planned.

@@ -6,7 +6,7 @@ Pythomon is a browser role-playing game that teaches introductory Python. This d
 
 ## What Pythomon is — Current
 
-Pythomon is a 160 by 144 pixel role-playing game in the style of the Game Boy Pokémon titles. The player explores 27 maps, catches pythomon, battles 27 trainers, including seventeen gym leaders, earns seventeen badges, and can finish at the Source against Ouroboros. Trainer and wild battles pause for a Python question before a move lands. Questions are multiple choice, fill in the blank, or short code. Code answers normally run in Pyodide inside a Web Worker; when a worker cannot start, the same harness runs on the main thread. The built-in battle bank holds 89 questions across six topics; the Codex adds 99 practice questions across 54 lessons. An optional AI
+Pythomon is a 160 by 144 pixel role-playing game in the style of the Game Boy Pokémon titles. The player explores 27 maps, catches pythomon, battles 27 trainers, including seventeen gym leaders, earns seventeen badges, and can finish at the Source against Ouroboros. Trainer and wild battles pause for a Python question before a move lands. Questions are multiple choice, fill in the blank, or short code. Local and bank code normally runs in Pyodide inside a Web Worker, with a main-thread fallback. Generated questions and generated starter code use worker-only `PM.py.runUntrusted` instead. The built-in battle bank holds 89 questions across six topics; the Codex adds 99 practice questions across 54 lessons. An optional AI
 challenger can write questions at runtime ([AI.md](AI.md)), with the built-in
 questions as fallback. Content lives in data tables, and Vite builds a static
 site.
@@ -15,7 +15,7 @@ site.
 
 - **Novice Python learners.** Primary audience. No prior programming is assumed. The syllabus runs from numbers and variables through booleans, strings, lists, dictionaries, and classes. Three tiers (novice, apprentice, adept) vary the difficulty and suit adult beginners.
 - **Course students.** Session 1 of the Master's in Techno-pedagogical Engineering and Innovation uses Pythomon as a serious-game case. They need a playable build, a stated rationale, and the course vocabulary. [COURSE_CONTEXT.md](COURSE_CONTEXT.md) supplies the framing.
-- **Instructors and facilitators.** A teacher may run the game in class, set the objectives, and lead the debriefing. The software has MASTERY and TEACHER views and a JSON progress export; a printable logbook and classroom report are planned.
+- **Instructors and facilitators.** A teacher may run the game in class, set the objectives, and lead the debriefing. The software has SKILLS and TEACHER views, JSON/CSV/TXT research exports and a printable logbook.
 
 ## Learning goals — Current
 
@@ -28,7 +28,7 @@ site.
 
 Questions follow the PRIMM idea in the syllabus: show code, ask for a prediction, explain, then ask for code. Every answer gets an explanation. A wrong answer can be retried; continuing past it costs the turn rather than ending the run. The intended result is fluency with small programs and a habit of reading code before acting.
 
-Current additions are a gym goal at the entrance and in the pause card, a dedicated free-text debriefing after each gym and the final boss, Elo and BKT mastery, question selection aimed at a 70 to 85 percent predicted success rate, and executable validation of generated questions. The evaluation study is planned. [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md) specifies the model; [ROADMAP.md](ROADMAP.md) orders the work.
+Current additions are a gym goal at the entrance and in the pause card, a dedicated free-text debriefing after each gym and Null, Elo and BKT mastery, question selection aimed at a 70 to 85 percent predicted success rate, consented multi-model error analysis and executable validation of generated questions. Every question also carries a story contract with a chapter and learning purpose. Codex practice uses the exact lesson outcome; battles use the current trainer or map. Both AI paths must preserve that contract. The evaluation study and live-provider checks are planned. [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md) specifies both adaptation paths; [ROADMAP.md](ROADMAP.md) orders the work.
 
 ## The game loop — Current
 
@@ -57,7 +57,7 @@ Wild encounters let the player catch pythomon with capsules. The pause menu offe
 
 The course classifies Pythomon as a serious game and a didactic game with gamification elements. The course reserves the term game-based learning for an existing commercial game repurposed for teaching. Pythomon was built for teaching, so it belongs to the serious-game family. On the multicriteria grid it has an explicit pedagogical intention, a complete game structure, a high degree of play, low fidelity to reality, a self-directed context, and no teacher role in the software. The accurate label is a hybrid didactic game at the boundary of serious games and gamification. [COURSE_CONTEXT.md](COURSE_CONTEXT.md) gives the grid and the reasoning.
 
-The classification carries obligations. Session 1 treats debriefing, explicit objectives, zone-of-proximal-development adaptation, formative analytics, a facilitator role, and optional cooperation as the points that connect a game to learning. The current game is strong on active learning, immediate feedback, and contextualized practice. It now has a dedicated free-text debriefing, visible gym goals, Elo and BKT selection, MASTERY and TEACHER views, a progress export, seeded challenge links, a hotseat quiz duel, full versus hotseat, an experimental Trystero room and networked versus, an AI settings modal and executable question validation. Stronger-refereed networked play and the formal evaluation remain planned.
+The classification carries obligations. Session 1 treats debriefing, explicit objectives, zone-of-proximal-development adaptation, formative analytics, a facilitator role, and optional cooperation as the points that connect a game to learning. The current game is strong on active learning, immediate feedback, and contextualized practice. It now has dedicated free-text debriefing, visible gym goals, Elo and BKT selection, consented multi-model AI adaptation, SKILLS and TEACHER views, the Local Research Log, seeded challenge links, hotseat and versus modes, an experimental Trystero room, an AI settings modal and executable question validation. Stronger-refereed networked play and the formal evaluation remain planned.
 
 ## Platform and hosting constraints — Decision
 
@@ -66,7 +66,7 @@ The app is a static site deployed with GitHub Pages through [.github/workflows/p
 - All game code runs in the browser.
 - Pyodide downloads from a CDN when a code question first needs Python. Multiple choice and fill work without it.
 - The AI challenger is optional. The built-in questions are the fallback for a missing key, no network, a rate limit, or an invalid response.
-- The AI key is user-supplied and stored in `localStorage` under `pythomon.ai.v1`. It never goes in the repository, the game save, logs, exports, or documentation. [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md) owns the key policy.
+- The AI key is user-supplied and stored in `localStorage` under `pythomon.ai.v1`. It never goes in the repository, the game save, logs, exports, or documentation. A saved key requires **I UNDERSTAND · CONTINUE** on every load before game or AI use. [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md) owns the key policy.
 - The AI challenger speaks the OpenAI chat-completions protocol. The default
   profile is OpenRouter with `particle-ai/particle-1:free`; the player can
   replace the endpoint, key and model. Endpoint, key scope, CORS limits and
@@ -110,6 +110,6 @@ No evaluation has run. [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md) owns the pro
 
 ## Current status — Current
 
-The repository contains a complete playable journey: 27 maps, 27 trainers, seventeen gyms, 188 static questions, the 54-lesson Codex and its skill tree, Pyodide grading, saves, and an ending. The AI settings modal stores any OpenAI-compatible endpoint, key and model in the browser; no AI endpoint is active until one is configured; there is no development proxy. [AI.md](AI.md) records the detail.
+The repository contains a complete playable journey: 27 maps, 27 trainers, seventeen gyms, 188 static questions, the 54-lesson Codex and its skill tree, Pyodide grading, saves, and an ending. The AI settings modal stores any OpenAI-compatible endpoint, key and model list in the browser; no AI endpoint is active until one is configured; there is no development proxy. [AI.md](AI.md) records the detail.
 
-The adaptive log, Elo and BKT selection, dedicated free-text debriefing, visible gym goals, MASTERY and TEACHER views, progress export, AI settings modal, executable question validation, friendly title mascot, seeded generator, asynchronous challenge links, hotseat quiz duel, full versus hotseat, an experimental Trystero challenge room and networked versus are implemented. Stronger-refereed browser-only P2P, a printable teacher logbook, the full refactor and the evaluation study remain planned. Server-based rooms are out of scope. [ROADMAP.md](ROADMAP.md) lists them with dependencies and acceptance criteria.
+The adaptive log, algorithmic Elo and BKT selection, consented multi-model AI adaptation, dedicated free-text debriefing, visible gym goals, SKILLS and TEACHER views, Local Research Log, AI settings modal, executable question validation, friendly title mascot, seeded generator, asynchronous challenge links, hotseat and versus modes, and an experimental Trystero challenge room are implemented. Story contracts guard every question's chapter and purpose. Startup confirmation gates saved keys. Research-only and full-data deletion are implemented. Stronger-refereed browser-only P2P, the full refactor and the evaluation study remain planned. Server-based rooms are out of scope. [ROADMAP.md](ROADMAP.md) lists them with dependencies and acceptance criteria.

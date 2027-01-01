@@ -30,8 +30,10 @@ holds the optional language-model configuration.
 | Pause menu | Tab | START |
 | Sound on or off | The SOUND button | SOUND |
 
-A question screen uses the arrow keys and Enter. A fill or code question uses
-the text field that appears over the screen; Enter submits, Escape leaves.
+A question screen uses the arrow keys and Enter. A fill question uses Enter to
+submit. In a code question, Enter inserts a newline and **Ctrl+Enter** (or
+**Cmd+Enter**) runs the code. The on-screen **A** button also runs code.
+Escape leaves either question.
 
 ## The world
 
@@ -110,7 +112,8 @@ validation.
 To configure it:
 
 1. Open **AI SETTINGS** on the title menu or **AI KEY** in the pause menu.
-2. Enter an OpenAI-compatible endpoint, key and model.
+2. Enter an OpenAI-compatible endpoint, key and primary model. Add a second,
+   different model id under ANALYSIS MODELS if you want multi-model adaptation.
 3. Press **TEST KEY** to send a tiny request. The result shows the HTTP status
    and latency; it does not save the form.
 4. Press **SAVE**.
@@ -119,9 +122,37 @@ The key is stored only in this browser. It is never written to the game save,
 the repository or an export. The game ships no key, and a shared build is
 keyless until a player enters one.
 
+On the next page load, a saved key requires **I UNDERSTAND · CONTINUE** before
+the game opens. The warning says not to use a production API key unless you
+understand the risks. Use a dedicated key with a low spending limit. AI requests
+stay blocked until you click. Keyless startup has no confirmation.
+
+Every question has a story contract: a chapter and a learning purpose. Codex
+practice uses the exact lesson outcome. Battles use the current trainer or map.
+Ordinary and adaptive AI must keep that contract. A generated question with a
+missing or changed story or purpose is rejected. Teacher review still matters
+for the quality of the generated prose.
+
 A live question shows `AI` before its topic chip, for example `AI INT/NOV`. A
 bank question shows only `INT/NOV`. The AI SETTINGS status line also shows
 `LIVE AI ON`, `KEY SAVED` and the cache count.
+
+## AI adaptation (optional)
+
+The algorithmic path works without a key: answers update Elo/BKT and guide static
+selection. The AI path is separate and needs two different model ids.
+
+1. Open **EXPORT**. Read the anonymous AI summary. It has no participant or
+   session ids, timestamps, answers, code or reflections. Aggregation cannot
+   guarantee anonymity.
+2. Check consent, then click **ANALYZE**. Two models review the same summary.
+3. Review the merged targets and generation data. Check consent again and click
+   **GENERATE**. The primary model writes one question for the target.
+4. A validated question shows `ADAPT AI` when its topic, tier and kind match a
+   battle. Failed analysis or validation leaves the built-in bank available.
+
+The provider receives the summary, key and network metadata. Opening the dialog
+sends nothing. Revoking consent or changing the selection clears pending AI work.
 
 ## Saves and progress
 
@@ -130,8 +161,17 @@ and **SAVE** in the pause menu writes immediately. The save lives in this
 browser profile under `pythomon.save.v1`. Clearing site data deletes it. There
 is no account or cloud sync.
 
-**EXPORT** writes a JSON progress file with the mastery map, answer log and
-debrief notes. It contains no AI key.
+**EXPORT** opens the Local Research Log. Choose JSON, CSV or readable TXT, then
+select sessions and event categories. The preview is the exact file you
+download. Player names and AI settings are excluded. Response text stays out
+unless you enable it after the warning. Code-test outputs are summarized by
+default. Research-only deletion needs a second confirmation and leaves the
+game save and AI settings unchanged. **DELETE ALL PYTHOMON DATA** is separate.
+It removes the save, research log, AI configuration and sound preference after
+confirmation. Other projects on the shared origin stay unchanged. A failed
+removal reports `Delete incomplete` instead of claiming success. See
+[RESEARCH_LOG.md](RESEARCH_LOG.md) for event fields, active and paused time,
+storage limits and research definitions.
 
 ## Two-player modes
 

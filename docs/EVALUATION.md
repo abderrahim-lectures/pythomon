@@ -23,7 +23,9 @@ quasi-experiment compares a class using Pythomon with a class using the same
 Python exercises without the game, or compares the adaptive build with a
 win-count build if both are available.
 
-Suggested sample: one class of 15 to 40 students, one 60 to 90 minute session.
+Start with a pilot of at least three adults from the target audience. Use the
+observation grid and short questionnaire before any classroom collection. The
+larger study uses one class of 15 to 40 students in one 60 to 90 minute session.
 Report the exact sample, session length, device, tier choices and whether AI was
 enabled.
 
@@ -37,9 +39,10 @@ enabled.
 - **Self-determination questionnaire.** A short scale for autonomy, competence
   and relatedness. Use a validated instrument or a short course-approved set;
   do not invent items silently.
-- **Analytics.** Accuracy, per-topic Elo/BKT change, attempts, time on task and
-  the most frequent wrong kind. The export is described in
-  [ADAPTIVE_LEARNING.md](ADAPTIVE_LEARNING.md) and [TEACHER_LOG.md](TEACHER_LOG.md).
+- **Analytics.** Accuracy, first-attempt accuracy, per-topic Elo/BKT change,
+  attempts, mistakes, active and paused time, selection predictions, reflection
+  origin and collaboration turns. The Local Research Log and its JSON, CSV and
+  TXT exports are described in [RESEARCH_LOG.md](RESEARCH_LOG.md).
 - **Debrief observation.** Code each saved sentence as concrete next step,
   general intention, or no step. A second rater codes a sample.
 - **Observation notes.** Teacher notes on confusion, help-seeking and the
@@ -52,7 +55,7 @@ enabled.
 3. Brief the session in one sentence. Do not teach the exact test items.
 4. Play for the planned time. Use the gym goals and the debrief screen.
 5. Run the post-test and the post-session questionnaires.
-6. Export each progress file and store it under the course's data rules.
+6. Export each selected research file and store it under the course's data rules.
 7. Hold the class debrief, then code the debrief sentences.
 
 ## Analysis
@@ -60,19 +63,20 @@ enabled.
 - Paired comparison of pre/post test scores: mean change, paired test or
   bootstrap interval, and an effect size. Report missing data.
 - Descriptive statistics for Flow and SDT; do not over-interpret a small sample.
-- Mastery: per-topic change, accuracy, attempts, and whether selected questions
-  fell in the target band where the prediction was recorded. The current build
-  does not store the predicted probability with each event, so treat band hits
-  as a design target and add logging before claiming a hit rate.
+- Mastery: per-topic change, accuracy, attempts, mistakes and static band hits.
+  Report Elo and BKT before and after each response. Keep AI ranking distances
+  separate from static success predictions. These traces remain descriptive and
+  do not establish calibrated mastery.
 - Debrief: percentage of concrete next steps; quote pseudonymous examples.
 - Qualitative notes: two or three themes, with the evidence that supports them.
 
 ## Ethics and data handling
 
 - Consent follows course and university rules. Explain what stays on the
-  device and what leaves it: the save, key and export are browser-local; an
-  enabled AI sends the prompt, key and network metadata to the configured
-  endpoint.
+  device and what leaves it: the save, research log, key and exports are
+  browser-local until the user downloads a file; an enabled AI sends the prompt,
+  key and network metadata to the configured endpoint. Response text is excluded
+  from research exports by default.
 - Use pseudonyms in exports. The game has no server copy; do not upload a save
   or key to a public issue or shared drive.
 - Set a retention date and a deletion method before collection. Clear site data

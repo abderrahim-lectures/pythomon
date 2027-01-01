@@ -11,17 +11,17 @@
                 'file', 'data', 'error', 'iter', 'concurrency'];
 
   function mc(id, topic, tier, prompt, code, options, answer, explain) {
-    return { id: id, topic: topic, tier: tier, kind: 'mc', prompt: prompt, code: code,
-             options: options, answer: answer, explain: explain };
+    return PM.questionStory.bind({ id: id, topic: topic, tier: tier, kind: 'mc', prompt: prompt, code: code,
+             options: options, answer: answer, explain: explain });
   }
   function fill(id, topic, tier, prompt, code, accept, explain) {
-    return { id: id, topic: topic, tier: tier, kind: 'fill', prompt: prompt, code: code,
-             accept: accept.map(function (a) { return String(a); }), explain: explain };
+    return PM.questionStory.bind({ id: id, topic: topic, tier: tier, kind: 'fill', prompt: prompt, code: code,
+             accept: accept.map(function (a) { return String(a); }), explain: explain });
   }
   function code(id, topic, tier, prompt, starter, blank, tests, explain, fn, mode) {
-    return { id: id, topic: topic, tier: tier, kind: 'code', prompt: prompt, code: starter,
+    return PM.questionStory.bind({ id: id, topic: topic, tier: tier, kind: 'code', prompt: prompt, code: starter,
              starter: starter, solution: starter.replace('____', blank), tests: tests,
-             explain: explain, fn: fn || null, mode: mode || 'expr' };
+             explain: explain, fn: fn || null, mode: mode || 'expr' });
   }
 
   TOPICS.forEach(function (topic) {
